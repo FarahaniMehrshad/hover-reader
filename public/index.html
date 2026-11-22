@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hover Reader</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f3f6f5; --surface: #ffffff; --ink: #16211f; --muted: #5d6b68; --line: #d3dcda;
+    --accent: #0b6b5d; --on-accent: #ffffff; --mark: #cdeae2;
+    --tip: #15302b; --tip-ink: #f0faf7; --tip-muted: #a3c4bc; --danger: #a5342a;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: "Segoe UI", system-ui, sans-serif;
+    --gloss: Vazirmatn, "Segoe UI", Tahoma, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101715; --surface: #18211f; --ink: #e3ebe9; --muted: #93a29f; --line: #2c3936;
+      --accent: #6cc9b6; --on-accent: #0b1f1b; --mark: #1f4a41;
+      --tip: #dff3ed; --tip-ink: #0f2420; --tip-muted: #44655d; --danger: #f0958b;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--sans); }
+  .wrap { max-width: 44rem; margin: 0 auto; padding: 0 20px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; }
+  h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+  button, select { font: inherit; border-radius: 8px; cursor: pointer; }
+  button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 16px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  textarea {
+    display: block; width: 100%; min-height: 45vh; resize: vertical; padding: 24px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink);
+    font: 1.15rem/1.7 var(--serif);
+  }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; }
+  .controls label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  select { padding: 8px 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .count { color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  .recent { margin: 48px 0; }
+  .recent h2 { font-size: 1rem; margin: 0 0 8px; }
+  .recent ul { list-style: none; margin: 0; padding: 0; }
+  .recent li { display: flex; align-items: center; border-top: 1px solid var(--line); }
+  .recent .open { flex: 1; min-width: 0; border: 0; background: none; text-align: left; padding: 12px 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--serif); }
+  .recent .open:hover { color: var(--accent); }
+  .recent .lang { color: var(--muted); padding: 0 12px; font-size: .875rem; }
+  .recent .del { border: 0; background: none; color: var(--muted); padding: 8px; }
+  .recent .del:hover { color: var(--danger); }
+
+  #status { min-height: 1.5em; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  #status.error, p.error { color: var(--danger); }
+  #text { font: 1.35rem/2 var(--serif); margin: 12px 0 160px; overflow-wrap: anywhere; }
+  #text p { margin: 0 0 1em; }
+  .w { border-radius: 4px; padding: .1em 0; cursor: help; }
+  .w.wait { color: var(--muted); }
+  .w.on { background: var(--mark); box-shadow: 0 0 0 2px var(--mark); }
+  .s.on { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: .35em; }
+
+  #tip {
+    position: fixed; left: 0; top: 0; z-index: 10; max-width: min(26rem, calc(100vw - 24px)); width: max-content;
+    padding: 8px 14px; border-radius: 10px; background: var(--tip); color: var(--tip-ink);
+    font: 1.1rem/1.6 var(--gloss); pointer-events: none; text-align: center;
+  }
+  .actions { display: flex; gap: 8px; }
+  #tip .say { display: block; font: 1rem/1.5 var(--sans); }
+  #tip .say b { font-weight: 600; }
+  #tip .ipa { color: var(--tip-muted); }
+  #tip .unit { display: block; font: italic .9rem/1.4 var(--serif); color: var(--tip-muted); }
+  #tip .sent { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--tip-muted) 45%, transparent);
+    font-size: 1rem; text-align: start; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Hover Reader</h1>
+    <div class="actions" id="actions" hidden>
+      <button id="sound"></button>
+      <button id="new">New text</button>
+    </div>
+  </header>
+
+  <main id="compose">
+    <textarea id="input" aria-label="English text" placeholder="Paste an English text here" spellcheck="false"></textarea>
+    <div class="controls">
+      <button class="primary" id="go" disabled>Start reading</button>
+      <label>Translate to <select id="lang"></select></label>
+      <span class="count" id="count"></span>
+    </div>
+    <p class="error" id="composeError" role="alert" hidden></p>
+    <section class="recent" id="recent" hidden>
+      <h2>Saved texts</h2>
+      <ul id="recentList"></ul>
+    </section>
+  </main>
+
+  <main id="reader" hidden>
+    <div id="status" role="status"><span id="statusText"></span><button id="retry" hidden>Try again</button></div>
+    <article id="text" lang="en"></article>
+  </main>
+</div>
+<div id="tip" role="tooltip" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const LANGS = ['Persian', 'Arabic', 'Azerbaijani', 'Chinese', 'French', 'German', 'Hindi', 'Italian', 'Japanese',
+  'Korean', 'Kurdish', 'Polish', 'Portuguese', 'Russian', 'Spanish', 'Turkish', 'Ukrainian', 'Urdu'];
+const CHUNK_WORDS = 160;    // per Claude request
+const MAX_SENTENCE = 60;    // words, see splitLong
+const PARALLEL = 3;
+const CONTEXT_CHARS = 1500; // surrounding text sent with each chunk
+const SAVE_EVERY = 1500;    // ms between writes while translations stream in
+
+// Texts, translations and pronunciations live in the server's database.
+async function api(method, path, body) {
+  let res;
+  try {
+    res = await fetch(path, body === undefined ? { method }
+      : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  } catch { throw new Error('The local server is not running.'); }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(out.error || `Server error ${res.status}`), { status: res.status });
+  return out;
+}
+
+// Per-browser preferences only.
+const store = {
+  get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } },
+};
+
+/* ---------- Splitting text into paragraphs, sentences and words ---------- */
+
+const wordSeg = new Intl.Segmenter('en', { granularity: 'word' });
+const sentSeg = new Intl.Segmenter('en', { granularity: 'sentence' });
+const ABBR = /(?:^|[\s("“])(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc|e\.g|i\.e|No|Fig|[A-Z])\.\s*$/;
+
+const isWord = (seg) => seg.isWordLike && /\p{L}/u.test(seg.segment);
+const countWords = (t) => { let n = 0; for (const s of wordSeg.segment(t)) if (isWord(s)) n++; return n; };
+
+// Unpunctuated text (video transcripts) has no sentence ends: cut it into manageable
+// pieces, at a comma or similar when there is one in the second half of the piece.
+function splitLong(sentence) {
+  const out = [];
+  let start = 0, n = 0, pause = -1, lastGap = -1;
+  for (const seg of wordSeg.segment(sentence)) {
+    const end = seg.index + seg.segment.length;
+    if (/\s$/.test(seg.segment)) lastGap = end;
+    if (isWord(seg)) n++;
+    else if (n > MAX_SENTENCE / 2 && /[,;:–—]/.test(seg.segment)) pause = end;
+    if (n >= MAX_SENTENCE && /\s$/.test(seg.segment) && end < sentence.length) {
+      const cut = pause > start ? pause : lastGap;
+      out.push(sentence.slice(start, cut));
+      n = countWords(sentence.slice(cut, end));
+      start = cut;
+      pause = -1;
+    }
+  }
+  out.push(sentence.slice(start));
+  return out;
+}
+
+function parse(raw) {
+  const text = raw.replace(/\r\n?/g, '\n').replace(/[ \t ]+/g, ' ').trim()
+    // Text copied from a PDF breaks lines mid-sentence: join those back together.
+    .replace(/([^\s.!?:;"”])\n(?=\p{Ll})/gu, '$1 ');
+  const doc = { paras: [], sentences: [], words: [] };
+  for (const para of text.split(/\n+/)) {
+    if (!para.trim()) continue;
+    const parts = [];
+    for (const { segment } of sentSeg.segment(para)) {
+      if (parts.length && ABBR.test(parts.at(-1))) parts[parts.length - 1] += segment;
+      else parts.push(segment);
+    }
+    const ids = parts.flatMap(splitLong).map((sentence) => {
+      const s = { id: doc.sentences.length, text: sentence, tokens: [], words: [] };
+      for (const seg of wordSeg.segment(sentence)) {
+        if (isWord(seg)) {
+          const id = doc.words.length;
+          doc.words.push(seg.segment);
+          s.words.push(id);
+          s.tokens.push(id);
+        } else s.tokens.push(seg.segment);
+      }
+      doc.sentences.push(s);
+      return s.id;
+    });
+    doc.paras.push(ids);
+  }
+  return doc;
+}
+
+/* ---------- Current document ---------- */
+
+// glosses: word id -> { ids, t }, sents: sentence id -> translation
+let cur = null;
+let abort = null;
+
+function makeChunks(doc, wantedSentences) {
+  const chunks = [];
+  let chunk = [], n = 0;
+  for (const s of wantedSentences) {
+    if (chunk.length && n + s.words.length > CHUNK_WORDS) { chunks.push(chunk); chunk = []; n = 0; }
+    chunk.push(s); n += s.words.length;
+  }
+  if (chunk.length) chunks.push(chunk);
+  return chunks;
+}
+
+const missingSentences = (c) => c.doc.sentences.filter((s) =>
+  s.words.length && (!(s.id in c.sents) || s.words.some((w) => !c.glosses[w])));
+
+function requestBody(c, chunk) {
+  const all = c.doc.sentences;
+  let before = '', after = '';
+  for (let i = chunk[0].id - 1; i >= 0 && before.length < CONTEXT_CHARS; i--) before = `${all[i].text} ${before}`;
+  for (let i = chunk.at(-1).id + 1; i < all.length && after.length < CONTEXT_CHARS; i++) after += `${all[i].text} `;
+  return {
+    lang: c.lang,
+    before: before.slice(-CONTEXT_CHARS),
+    after: after.slice(0, CONTEXT_CHARS),
+    // Ids sent to Claude are local to the chunk, so they stay short.
+    sentences: chunk.map((s, i) => ({ id: i, text: s.text.trim(), words: [] })),
+  };
+}
+
+async function translateChunk(c, chunk, signal) {
+  const body = requestBody(c, chunk);
+  const global = [];
+  chunk.forEach((s, i) => s.words.forEach((w) => {
+    body.sentences[i].words.push([global.length, c.doc.words[w]]);
+    global.push(w);
+  }));
+
+  const onLine = (line) => {
+    const m = /^\s*(S)?\s*(\d[\d,\s-]*)\|(.+)$/.exec(line);
+    if (!m) return;
+    const value = m[3].trim();
+    if (!value) return;
+    if (m[1]) {
+      const s = chunk[Number(m[2])];
+      if (s) { c.sents[s.id] = value; refreshTip(); }
+      return;
+    }
+    const ids = [];
+    for (const part of m[2].split(',')) {
+      const [a, b = a] = part.split('-').map(Number);
+      for (let k = a; k <= b && k < global.length; k++) if (global[k] !== undefined) ids.push(global[k]);
+    }
+    if (ids.length) setGloss(c, ids, value);
+  };
+
+  await ask('/api/translate', body, signal, onLine);
+}
+
+async function ask(path, body, signal, onLine) {
+  const res = await fetch(path, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal,
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Server error ${res.status}`);
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = '', done = false;
+  for (;;) {
+    const r = await reader.read();
+    if (r.done) break;
+    buf += r.value;
+    const lines = buf.split('\n');
+    buf = lines.pop();
+    for (const l of lines) {
+      if (!l) continue;
+      const msg = JSON.parse(l);
+      if (msg.error) throw new Error(msg.error);
+      if (msg.done) done = true;
+      if (msg.line) onLine(msg.line);
+    }
+  }
+  if (!done) throw new Error('The connection to the local server was lost.');
+}
+
+/* ---------- Pronunciation ---------- */
+
+// Words whose sound depends on their meaning: looked up in context, every time they occur.
+// Every other word is looked up once and remembered across texts.
+const CONTEXTUAL = new Set(`abuse abuses advocate alternate attribute bass bow bowed bows close conduct conflict conflicts
+  content contents contest contract contracts contrast convert convict decrease deliberate desert deserts does dove duplicate
+  elaborate estimate estimates excuse excuses export graduate house import increase increases insult intimate invalid
+  lead leads live lives minute moderate object objects perfect permit polish present presents produce progress project
+  projects protest read rebel record records refuse reject resume row rows separate sewer subject subjects suspect
+  suspects tear tears transfer transport upset use used uses wind winds wound`.split(/\s+/));
+const IPA_WORDS = 120; // per Claude request
+const IPA = new Map(); // filled from the database by init()
+const ipaKey = (w) => w.toLowerCase().replace(/’/g, "'");
+
+// c.ctxSay: word id -> [ipa, sound-alike], for contextual words
+function ipaOf(c, id) {
+  const key = ipaKey(c.doc.words[id]);
+  return CONTEXTUAL.has(key) ? c.ctxSay[id]?.[0] : IPA.get(key);
+}
+
+function missingIpa(c) {
+  const items = [], seen = new Set();
+  for (const s of c.doc.sentences) for (const id of s.words) {
+    const word = c.doc.words[id], key = ipaKey(word);
+    if (CONTEXTUAL.has(key)) {
+      if (!c.ctxSay[id]) items.push({ id, word, s });
+    } else if (!IPA.has(key) && !seen.has(key)) {
+      seen.add(key);
+      items.push({ word, key });
+    }
+  }
+  return items;
+}
+
+function passage(doc, { id, s }) {
+  const at = s.tokens.indexOf(id);
+  const join = (tokens) => tokens.map((t) => (typeof t === 'string' ? t : doc.words[t])).join('');
+  return `${join(s.tokens.slice(0, at)).slice(-120)}**${doc.words[id]}**${join(s.tokens.slice(at + 1)).slice(0, 120)}`;
+}
+
+async function loadIpa(c, signal) {
+  for (let pass = 0; pass < 2; pass++) {
+    const todo = missingIpa(c);
+    const worker = async () => {
+      const items = todo.splice(0, IPA_WORDS);
+      if (!items.length || signal.aborted || c !== cur) return;
+      const found = {};
+      const words = items.map((it, i) => (it.s ? [i, it.word, passage(c.doc, it)] : [i, it.word]));
+      try {
+        await ask('/api/pronounce', { words }, signal, (line) => {
+          const m = /^\s*(\d+)\|([^|]+)(?:\|(.*))?$/.exec(line);
+          const it = m && items[Number(m[1])];
+          const ipa = m && m[2].trim().replace(/^[/[]|[/\]]$/g, '');
+          if (!it || !ipa) return;
+          if (it.s) c.ctxSay[it.id] = [ipa, (m[3] || '').trim()];
+          else { IPA.set(it.key, ipa); found[it.key] = ipa; }
+          refreshTip();
+        });
+      } finally {
+        if (Object.keys(found).length) await api('POST', '/api/ipa', found).catch(() => {}); // only a cache
+      }
+      await worker();
+    };
+    const results = await Promise.allSettled(Array.from({ length: PARALLEL }, worker));
+    const bad = results.find((r) => r.status === 'rejected');
+    if (bad) throw bad.reason;
+  }
+}
+
+const synth = window.speechSynthesis;
+const HOVER_DELAY = 250; // so sweeping the mouse across a line stays silent
+let soundOn = store.get('sound', true);
+let voice = null;
+let speakTimer = null;
+
+function pickVoice() {
+  const all = synth ? synth.getVoices() : [];
+  const us = all.filter((v) => /^en[-_]US/i.test(v.lang));
+  // Voices on this computer answer instantly and work offline.
+  voice = us.find((v) => v.localService && /Zira|Aria|Jenny|Samantha/.test(v.name)) || us.find((v) => v.localService)
+    || us[0] || all.find((v) => /^en/i.test(v.lang)) || null;
+  showSound();
+}
+
+function showSound() {
+  $('sound').textContent = !voice ? 'No English voice' : soundOn ? 'Sound on' : 'Sound off';
+  $('sound').disabled = !voice;
+  $('sound').setAttribute('aria-pressed', String(soundOn));
+}
+
+function stopSpeaking() {
+  clearTimeout(speakTimer);
+  if (synth?.speaking || synth?.pending) synth.cancel();
+}
+
+let utterance = null; // kept referenced, or Chrome may drop it before it plays
+function speak(id) {
+  stopSpeaking();
+  if (!soundOn || !voice || !cur) return;
+  const text = cur.ctxSay[id]?.[1] || cur.doc.words[id];
+  utterance = new SpeechSynthesisUtterance(text);
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
+  utterance.rate = 0.9;
+  synth.speak(utterance);
+}
+
+function setGloss(c, ids, t) {
+  const g = { ids, t };
+  for (const id of ids) {
+    if (!c.glosses[id]) c.ready++;
+    c.glosses[id] = g;
+    if (c === cur) c.els[id]?.classList.remove('wait');
+  }
+  if (c === cur) { showProgress(c); refreshTip(); }
+}
+
+async function run(c) {
+  abort?.abort();
+  const ctl = abort = new AbortController();
+  $('retry').hidden = true;
+  c.busy = true;
+  showProgress(c);
+  const ipa = loadIpa(c, ctl.signal).then(() => null, (e) => e);
+  try {
+    // Second pass picks up any words Claude skipped the first time.
+    for (let pass = 0; pass < 2; pass++) {
+      const queue = makeChunks(c.doc, missingSentences(c));
+      if (!queue.length) break;
+      const worker = async () => {
+        while (queue.length) {
+          await translateChunk(c, queue.shift(), ctl.signal);
+          save(c); // so a long text survives closing the tab
+        }
+      };
+      const results = await Promise.allSettled(Array.from({ length: Math.min(PARALLEL, queue.length) }, worker));
+      const bad = results.find((r) => r.status === 'rejected');
+      if (bad) throw bad.reason;
+    }
+    const ipaError = await ipa;
+    if (ipaError) throw ipaError;
+    if (ctl.signal.aborted) return;
+    c.busy = false;
+    if (c === cur) { showProgress(c); refreshTip(); }
+  } catch (e) {
+    if (ctl.signal.aborted) return;
+    c.busy = false;
+    if (c === cur) { showError(e.message === 'Failed to fetch' ? 'The local server is not running.' : e.message); refreshTip(); }
+  } finally {
+    if (c.ready) save(c);
+  }
+}
+
+/* ---------- Status ---------- */
+
+function showProgress(c) {
+  const total = c.doc.words.length;
+  const ready = c.ready;
+  $('status').className = '';
+  if (c.busy && ready === total) $('statusText').textContent = 'Loading pronunciations. You can start reading.';
+  else if (c.busy) $('statusText').textContent = `Translating: ${ready} of ${total} words ready. You can start reading.`;
+  else if (ready < total) $('statusText').textContent = `${total - ready} words have no translation.`;
+  else $('statusText').textContent = 'Hover a word for its meaning and pronunciation. Click it for the whole sentence.';
+  if (c.unsaved) $('statusText').textContent += ` Not saved: ${c.unsaved}`;
+  $('retry').hidden = c.busy || ready === total;
+}
+function showError(message) {
+  $('status').className = 'error';
+  $('statusText').textContent = message;
+  $('retry').hidden = false;
+}
+
+/* ---------- Views ---------- */
+
+function showReader(c) {
+  cur = c;
+  hideTip();
+  c.els = [];
+  const root = $('text');
+  root.replaceChildren();
+  for (const ids of c.doc.paras) {
+    const p = document.createElement('p');
+    for (const sid of ids) {
+      const s = c.doc.sentences[sid];
+      const el = document.createElement('span');
+      el.className = 's';
+      for (const tok of s.tokens) {
+        if (typeof tok === 'string') { el.append(tok); continue; }
+        const w = document.createElement('span');
+        w.className = c.glosses[tok] ? 'w' : 'w wait';
+        w.textContent = c.doc.words[tok];
+        w.dataset.w = tok;
+        w.dataset.s = sid;
+        c.els[tok] = w;
+        el.append(w);
+      }
+      p.append(el);
+    }
+    root.append(p);
+  }
+  $('compose').hidden = true;
+  $('reader').hidden = false;
+  $('actions').hidden = false;
+  scrollTo(0, 0);
+  showProgress(c);
+}
+
+function showCompose() {
+  abort?.abort();
+  stopSpeaking();
+  cur = null;
+  hideTip();
+  $('reader').hidden = true;
+  $('actions').hidden = true;
+  $('compose').hidden = false;
+  renderRecent();
+  $('input').value = '';
+  onInput();
+  $('input').focus();
+}
+
+/* ---------- Saved texts ---------- */
+
+// Writes now, then at most every SAVE_EVERY while more arrives; one write at a time.
+function save(c) {
+  c.dirty = true;
+  c.saving ??= flush(c).finally(() => { c.saving = null; });
+}
+
+async function flush(c) {
+  while (c.dirty) {
+    c.dirty = false;
+    const groups = [...new Set(Object.values(c.glosses))].map((g) => [g.ids, g.t]);
+    const was = c.unsaved;
+    try {
+      await api('PUT', `/api/texts/${c.id}`, { groups, sents: c.sents, ctxSay: c.ctxSay });
+      c.unsaved = null;
+    } catch (e) {
+      c.unsaved = e.message;
+      if (e.status === 404) return; // removed meanwhile: do not bring it back
+    }
+    if (c === cur && c.unsaved !== was && $('status').className !== 'error') showProgress(c);
+    await new Promise((r) => setTimeout(r, SAVE_EVERY));
+  }
+}
+
+function load(item) {
+  const c = { id: item.id, lang: item.lang, doc: parse(item.text), glosses: {}, sents: item.sents || {}, ctxSay: item.ctxSay || {}, ready: 0, unsaved: null };
+  for (const [ids, t] of item.groups || []) { const g = { ids, t }; for (const id of ids) { if (!c.glosses[id]) c.ready++; c.glosses[id] = g; } }
+  return c;
+}
+
+function composeError(e) {
+  $('composeError').textContent = e ? e.message : '';
+  $('composeError').hidden = !e;
+}
+
+async function renderRecent() {
+  let list;
+  try { list = await api('GET', '/api/texts'); } catch (e) { composeError(e); return; }
+  $('recent').hidden = !list.length;
+  $('recentList').replaceChildren(...list.map((item) => {
+    const li = document.createElement('li');
+    const open = document.createElement('button');
+    open.className = 'open';
+    open.textContent = item.title;
+    open.onclick = async () => {
+      try { openDoc(load(await api('GET', `/api/texts/${item.id}`))); } catch (e) { composeError(e); renderRecent(); }
+    };
+    const lang = document.createElement('span');
+    lang.className = 'lang';
+    lang.textContent = item.lang;
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = 'Remove';
+    let sure = false; // removing is permanent, so it takes two clicks
+    del.onclick = async () => {
+      if (!sure) { sure = true; del.textContent = 'Really remove?'; return; }
+      try { await api('DELETE', `/api/texts/${item.id}`); } catch (e) { if (e.status !== 404) return composeError(e); }
+      renderRecent();
+    };
+    del.onblur = () => { sure = false; del.textContent = 'Remove'; };
+    li.append(open, lang, del);
+    return li;
+  }));
+}
+
+function openDoc(c) {
+  composeError(null);
+  showReader(c);
+  if (missingSentences(c).length || missingIpa(c).length) run(c);
+}
+
+/* ---------- Tooltip ---------- */
+
+let active = null; // { word, pinned }
+
+function setActive(wordId, pinned) {
+  clearMarks();
+  active = { word: wordId, pinned };
+  refreshTip();
+}
+function clearMarks() {
+  document.querySelectorAll('.w.on, .s.on').forEach((e) => e.classList.remove('on'));
+}
+function hideTip() { clearTimeout(speakTimer); active = null; clearMarks(); $('tip').hidden = true; }
+
+function refreshTip() {
+  if (!active || !cur) return;
+  const c = cur, el = c.els[active.word], g = c.glosses[active.word];
+  const span = (cls, text, lang) => {
+    const n = document.createElement('span');
+    n.className = cls; n.textContent = text; n.dir = 'auto'; if (lang) n.lang = lang;
+    return n;
+  };
+  clearMarks();
+  for (const id of g ? g.ids : [active.word]) c.els[id].classList.add('on');
+  const tip = $('tip');
+  tip.replaceChildren();
+  const ipa = ipaOf(c, active.word);
+  if (ipa) {
+    const say = span('say', '', 'en');
+    say.dir = 'ltr';
+    const word = document.createElement('b');
+    word.textContent = c.doc.words[active.word];
+    say.append(word, ' ', span('ipa', `/${ipa}/`));
+    say.lastChild.dir = 'ltr';
+    tip.append(say);
+  }
+  if (g &&g.ids.length > 1) tip.append(span('unit', g.ids.map((id) => c.doc.words[id]).join(' '), 'en'));
+  tip.append(span('gloss', g ? g.t : c.busy ? 'Translating…' : 'No translation'));
+  if (active.pinned) {
+    const sid = Number(el.dataset.s);
+    el.parentElement.classList.add('on');
+    tip.append(span('sent', c.sents[sid] || (c.busy ? 'Translating…' : 'No translation')));
+  }
+  tip.hidden = false;
+  // A word can wrap over two lines, so anchor to the line box nearest the pointer.
+  const r = el.getClientRects()[0], t = tip.getBoundingClientRect(), gap = 8;
+  const x = Math.max(12, Math.min(r.left + r.width / 2 - t.width / 2, innerWidth - t.width - 12));
+  const above = r.top - t.height - gap;
+  const y = above >= 8 ? above : r.bottom + gap;
+  tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+}
+
+const wordAt = (e) => e.target.closest?.('.w');
+$('text').addEventListener('pointerover', (e) => {
+  const w = wordAt(e);
+  if (w && e.pointerType === 'mouse' && !active?.pinned) {
+    const id = Number(w.dataset.w);
+    setActive(id, false);
+    speakTimer = setTimeout(() => speak(id), HOVER_DELAY);
+  }
+});
+$('text').addEventListener('pointerout', (e) => {
+  if (wordAt(e) && e.pointerType === 'mouse' && !active?.pinned) hideTip();
+});
+document.addEventListener('click', (e) => {
+  const w = wordAt(e);
+  if (!w) { if (active) hideTip(); return; }
+  if (!getSelection().isCollapsed) return; // selecting text, not asking for a sentence
+  const id = Number(w.dataset.w);
+  if (active?.pinned && active.word === id) setActive(id, false);
+  else setActive(id, true);
+  speak(id); // clicking repeats the word, and is how touch screens hear it
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+addEventListener('scroll', () => { if (active?.pinned) refreshTip(); else if (active) hideTip(); }, { passive: true });
+addEventListener('resize', hideTip);
+
+/* ---------- Compose ---------- */
+
+let countTimer;
+function onInput() {
+  $('go').disabled = !/\p{L}/u.test($('input').value);
+  clearTimeout(countTimer);
+  countTimer = setTimeout(() => { // counting a whole book on every keystroke would lag
+    const n = countWords($('input').value);
+    $('count').textContent = n ? `${n.toLocaleString('en')} ${n === 1 ? 'word' : 'words'}` : '';
+  }, 150);
+}
+$('input').addEventListener('input', onInput);
+$('input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !$('go').disabled) $('go').click();
+});
+$('go').onclick = async () => {
+  const text = $('input').value.trim(), lang = $('lang').value;
+  $('go').disabled = true;
+  // The text is in the database before any translating starts. A text seen before comes back with its translations.
+  try { openDoc(load(await api('POST', '/api/texts', { text, lang }))); } catch (e) { composeError(e); } finally { onInput(); }
+};
+$('new').onclick = showCompose;
+$('sound').onclick = () => {
+  soundOn = !soundOn;
+  store.set('sound', soundOn);
+  stopSpeaking();
+  showSound();
+};
+pickVoice();
+synth?.addEventListener?.('voiceschanged', pickVoice); // Chrome lists voices a moment after loading
+$('retry').onclick = () => cur && run(cur);
+$('lang').append(...LANGS.map((l) => new Option(l, l)));
+$('lang').value = store.get('lang', 'Persian');
+$('lang').onchange = () => store.set('lang', $('lang').value);
+
+async function init() {
+  // Move over what earlier versions kept in this browser; it is dropped only once the database has it.
+  const recent = store.get('recent', null), ipa = store.get('ipa', null);
+  try {
+    if (recent || ipa) {
+      await api('POST', '/api/import', { recent: recent || [], ipa: ipa || {} });
+      localStorage.removeItem('recent');
+      localStorage.removeItem('ipa');
+    }
+    for (const [word, value] of Object.entries(await api('GET', '/api/ipa'))) IPA.set(word, value);
+  } catch (e) { composeError(e); }
+  renderRecent();
+}
+init();
+onInput();
+$('input').focus();
+</script>
+</body>
+</html>

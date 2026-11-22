@@ -1,0 +1,24 @@
+# Started by "npm start" (start.js), together with the bridge to Claude Code on this PC.
+# The container has no Claude login: it asks the bridge, which uses yours.
+
+name: hover-reader
+
+services:
+  app:
+    build: .
+    image: hover-reader
+    init: true
+    user: "${HOVER_USER:-node}"
+    ports:
+      # 127.0.0.1 keeps it private to this PC. The port must be the same on both sides.
+      - "127.0.0.1:${HOVER_PORT:-4321}:${HOVER_PORT:-4321}"
+    environment:
+      PORT: ${HOVER_PORT:-4321}
+      CLAUDE_BRIDGE: http://host.docker.internal:${HOVER_BRIDGE_PORT:-4322}
+      BRIDGE_TOKEN: ${HOVER_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/app/data      # saved texts
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
