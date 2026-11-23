@@ -18,7 +18,8 @@ const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const isLang = (v) => str(v, 40) && v.length > 0;
 const isIpa = (v) => isObject(v) && Object.entries(v).every(([k, ipa]) => k.length <= 200 && str(ipa, 200));
 const isData = (b) => isObject(b) && (b.groups === undefined || Array.isArray(b.groups))
-  && (b.sents === undefined || isObject(b.sents)) && (b.ctxSay === undefined || isObject(b.ctxSay));
+  && (b.sents === undefined || isObject(b.sents)) && (b.ctxSay === undefined || isObject(b.ctxSay))
+  && (b.page === undefined || (Number.isSafeInteger(b.page) && b.page >= 0));
 const isText = (b) => isObject(b) && isLang(b.lang) && typeof b.text === 'string' && b.text.length > 0;
 
 // Answered with JSON. `run` gets (body, id); null or false means "no such text".
