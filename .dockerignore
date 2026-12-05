@@ -2,6 +2,9 @@
 !package.json
 !server.js
 !claude.js
+!codex.js
+!cli.js
 !request.js
 !db.js
 !public
+!public/**

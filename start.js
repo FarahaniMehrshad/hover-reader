@@ -1,4 +1,4 @@
-// `npm start`: runs everything. The bridge to Claude Code lives in this process, the rest in Docker.
+// `npm start`: runs everything. The bridge to the CLI providers runs here, the rest in Docker.
 // Ctrl+C stops both.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -8,8 +8,7 @@ import { fileURLToPath } from 'node:url';
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 if (existsSync('.env')) process.loadEnvFile('.env');
 
-// Read after .env, which can set the model.
-const { findClaude, MODEL } = await import('./claude.js');
+// Read after .env, which can set the CLI executables and Claude default model.
 const { startBridge } = await import('./bridge.js');
 
 const PORT = Number(process.env.HOVER_PORT) || 4321;
@@ -24,15 +23,6 @@ const dockerReady = () => run('docker', ['info', '--format', '{{.OperatingSystem
 function stopWith(message) {
   console.error(`\n${message}\n`);
   process.exit(1);
-}
-
-function checkClaude() {
-  const [cmd, ...args] = findClaude();
-  const res = run(cmd, [...args, 'auth', 'status']);
-  if (res.error) stopWith('Claude Code is not installed. Get it from https://code.claude.com, then run this again.');
-  let status = null;
-  try { status = JSON.parse(res.stdout); } catch { /* an older version: the first translation will tell */ }
-  if (status && !status.loggedIn) stopWith('Claude Code is not signed in. Run "claude auth login", then run this again.');
 }
 
 // Returns the name Docker gives its host system, e.g. "Docker Desktop".
@@ -73,7 +63,6 @@ async function pageAnswers() {
   try { return (await fetch(`${URL_}/api/ipa`, { signal: AbortSignal.timeout(2000) })).ok; } catch { return false; }
 }
 
-checkClaude();
 const system = await ensureDocker();
 
 const token = randomBytes(32).toString('hex'); // new every time, never written to disk
@@ -116,5 +105,5 @@ for (let i = 0; !(await pageAnswers()); i++) {
   }
   await sleep(500);
 }
-console.log(`\nHover Reader is running: ${URL_}  (model: ${MODEL})\nPress Ctrl+C to stop.`);
+console.log(`\nHover Reader is running: ${URL_}\nChoose your AI provider and model in the app. Press Ctrl+C to stop.`);
 openPage();

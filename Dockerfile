@@ -3,7 +3,7 @@ FROM node:24.22-bookworm-slim
 ENV HOST=0.0.0.0
 
 WORKDIR /app
-COPY package.json server.js claude.js request.js db.js ./
+COPY package.json server.js claude.js codex.js cli.js request.js db.js ./
 COPY public ./public
 
 RUN mkdir -p /app/data && chown node:node /app/data

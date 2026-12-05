@@ -25,6 +25,22 @@ db.exec(`
     word TEXT PRIMARY KEY,
     ipa  TEXT NOT NULL
   ) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS words (           -- words and phrases saved for practice
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    key        TEXT NOT NULL,                  -- lowercased, to find it again
+    word       TEXT NOT NULL,                  -- as it was in the text
+    lang       TEXT NOT NULL,                  -- the learner's language, for meanings and feedback
+    meaning    TEXT NOT NULL DEFAULT '',       -- its gloss where it was saved
+    context    TEXT NOT NULL DEFAULT '',       -- the sentence it was saved from
+    text_id    INTEGER,
+    stage      INTEGER NOT NULL DEFAULT 0,     -- index into STEPS
+    reviews    INTEGER NOT NULL DEFAULT 0,
+    lapses     INTEGER NOT NULL DEFAULT 0,     -- forgotten after it had been known
+    history    TEXT NOT NULL DEFAULT '[]',     -- JSON: recent answers, [{ at, m, s }]
+    created_at INTEGER NOT NULL,
+    due_at     INTEGER NOT NULL,
+    UNIQUE (key, lang)
+  );
 `);
 
 const sql = {
@@ -41,6 +57,13 @@ const sql = {
   // On a duplicate, keep whichever copy holds more translations.
   importText: db.prepare(`INSERT INTO texts (hash, lang, text, data, created_at, opened_at) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT (hash, lang) DO UPDATE SET data = excluded.data WHERE length(excluded.data) > length(texts.data)`),
+  wordsAll: db.prepare('SELECT * FROM words ORDER BY created_at DESC, id DESC'),
+  wordGet: db.prepare('SELECT * FROM words WHERE id = ?'),
+  wordFind: db.prepare('SELECT * FROM words WHERE key = ? AND lang = ?'),
+  wordAdd: db.prepare(`INSERT INTO words (key, word, lang, meaning, context, text_id, created_at, due_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (key, lang) DO NOTHING`),
+  wordReview: db.prepare('UPDATE words SET stage = ?, reviews = reviews + 1, lapses = ?, history = ?, due_at = ? WHERE id = ?'),
+  wordRemove: db.prepare('DELETE FROM words WHERE id = ?'),
   ipaAll: db.prepare('SELECT word, ipa FROM ipa'),
   ipaPut: db.prepare('INSERT INTO ipa (word, ipa) VALUES (?, ?) ON CONFLICT (word) DO UPDATE SET ipa = excluded.ipa'),
 };
@@ -48,7 +71,9 @@ const sql = {
 // Page breaks (form feeds between a book's chapters, see index.html) don't change a text's words or
 // their ids, so they are left out of the hash: a book loaded again with them keeps its translations.
 const hash = (text) => createHash('sha256').update(text.replace(/\n\f\n/g, '\n\n')).digest('hex');
-const pickData = ({ groups = [], sents = {}, ctxSay = {}, page = 0 }) => JSON.stringify({ groups, sents, ctxSay, page });
+// by: sentence id -> the model that translated it
+const pickData = ({ groups = [], sents = {}, by = {}, ctxSay = {}, page = 0, position }) =>
+  JSON.stringify({ groups, sents, by, ctxSay, page, position });
 
 function transaction(fn) {
   db.exec('BEGIN');
@@ -105,3 +130,51 @@ export const importOld = ({ recent, ipa }) => transaction(() => {
   recent.forEach((r, i) => sql.importText.run(hash(r.text), r.lang, r.text, pickData(r), now - i, now - i));
   putIpa(ipa);
 });
+
+/* ---------- Words saved for practice ---------- */
+
+// Days until the next review, by stage. A right answer moves a word one stage up, so the gaps
+// double; a wrong one brings it back tomorrow.
+const STEPS = [0, 1, 2, 4, 8, 16, 32, 64, 128];
+const LEARNED = 6; // reached by answering right after a 16-day gap
+const DAY = 24 * 60 * 60 * 1000;
+const EARLY = 4 * 60 * 60 * 1000; // due a little early, so practising at any time of the next day works
+
+export const wordKey = (word) => word.toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ').trim();
+
+function wordOut(r) {
+  const history = JSON.parse(r.history);
+  const misses = history.slice(-4).filter((h) => !(h.m && h.s)).length;
+  const status = !r.reviews ? 'new' : r.stage >= LEARNED ? 'learned' : misses >= 2 ? 'struggling' : 'learning';
+  return {
+    id: r.id, word: r.word, key: r.key, lang: r.lang, meaning: r.meaning, context: r.context, textId: r.text_id,
+    stage: r.stage, reviews: r.reviews, lapses: r.lapses, history, createdAt: r.created_at, dueAt: r.due_at, status,
+  };
+}
+
+export const listWords = () => sql.wordsAll.all().map(wordOut);
+export const removeWord = (id) => sql.wordRemove.run(id).changes > 0;
+
+// Saving a word again keeps its progress.
+export function addWord({ word, lang, meaning = '', context = '', textId = null }) {
+  const key = wordKey(word), now = Date.now();
+  sql.wordAdd.run(key, word.trim(), lang, meaning, context, textId, now, now);
+  return wordOut(sql.wordFind.get(key, lang));
+}
+
+// `meaningOk`: knew what it means; `sentenceOk`: could use it in a sentence.
+export function reviewWord(id, { meaningOk, sentenceOk }) {
+  const r = sql.wordGet.get(id);
+  if (!r) return null;
+  let { stage, lapses } = r;
+  if (meaningOk && sentenceOk) stage = Math.min(stage + 1, STEPS.length - 1);
+  else if (meaningOk) stage = Math.max(1, stage - 1); // knows it, can't use it yet
+  else {
+    if (stage >= 3) lapses++; // had been remembered for days
+    stage = 1;
+  }
+  const now = Date.now();
+  const history = [...JSON.parse(r.history), { at: now, m: meaningOk, s: sentenceOk }].slice(-30);
+  sql.wordReview.run(stage, lapses, JSON.stringify(history), now + STEPS[stage] * DAY - EARLY, id);
+  return wordOut(sql.wordGet.get(id));
+}
