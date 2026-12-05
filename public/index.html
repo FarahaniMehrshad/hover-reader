@@ -5,30 +5,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hover Reader</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="/fonts/reader-fonts.css">
 <style>
+  @font-face {
+    font-family: Literata;
+    src: url('/literata.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 200 900;
+    font-display: swap;
+  }
   :root {
-    --bg: #f3f6f5; --surface: #ffffff; --ink: #16211f; --muted: #5d6b68; --line: #d3dcda;
-    --accent: #0b6b5d; --on-accent: #ffffff; --mark: #cdeae2;
-    --tip: #15302b; --tip-ink: #f0faf7; --tip-muted: #a3c4bc; --danger: #a5342a;
+    color-scheme: light dark;
+    --bg: light-dark(#fff, #161616); --surface: light-dark(#f4f4f4, #202020);
+    --paper: var(--bg); --ink: light-dark(#202020, #e6e6e6); --muted: light-dark(#616161, #b6b6b6);
+    --line: light-dark(#d8d8d8, #454545); --hover: light-dark(#eaeaea, #343434);
+    --accent: light-dark(#086bd4, #87baff); --on-accent: light-dark(#fff, #161616);
+    --mark: light-dark(#d4e8ff, #354f69); --shadow: #0003;
+    --tip: var(--surface); --tip-ink: var(--ink); --tip-muted: var(--muted);
+    --danger: light-dark(#a82e30, #f0a3a3);
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --sans: "Segoe UI", system-ui, sans-serif;
     --gloss: Vazirmatn, "Segoe UI", Tahoma, system-ui, sans-serif;
-    color-scheme: light;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #101715; --surface: #18211f; --ink: #e3ebe9; --muted: #93a29f; --line: #2c3936;
-      --accent: #6cc9b6; --on-accent: #0b1f1b; --mark: #1f4a41;
-      --tip: #dff3ed; --tip-ink: #0f2420; --tip-muted: #44655d; --danger: #f0958b;
-      color-scheme: dark;
-    }
-  }
+  :root[data-mode="light"] { color-scheme: light; }
+  :root[data-mode="dark"] { color-scheme: dark; }
+  :root[data-palette="gray"] { --bg: light-dark(#e9e9e9, #242424); --paper: var(--bg); }
+  :root[data-palette="sepia"] { --bg: light-dark(#f4ecd8, #27231d); --paper: var(--bg); }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--sans); }
-  .wrap { max-width: 44rem; margin: 0 auto; padding: 0 20px; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; }
-  h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+  .wrap { max-width: 44rem; margin: 0 auto; padding: 0 clamp(12px, 2.4vw, 24px); }
+  header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px;
+    min-height: 64px; padding: 10px 0; }
+  h1 { margin: 0; font: 600 1.35rem/1.2 var(--serif); }
   button, select { font: inherit; border-radius: 8px; cursor: pointer; }
   button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 16px; }
   button:hover { border-color: var(--accent); }
@@ -39,7 +48,7 @@
   textarea.dragover { border-color: var(--accent); }
   textarea {
     display: block; width: 100%; min-height: 45vh; resize: vertical; padding: 24px;
-    border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink);
     font: 1.15rem/1.7 var(--serif);
   }
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; }
@@ -47,24 +56,110 @@
   select { padding: 8px 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
   .count { color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
 
-  .recent { margin: 48px 0; }
-  .recent h2 { font-size: 1rem; margin: 0 0 8px; }
-  .recent ul { list-style: none; margin: 0; padding: 0; }
-  .recent li { display: flex; align-items: center; border-top: 1px solid var(--line); }
-  .recent .open { flex: 1; min-width: 0; border: 0; background: none; text-align: left; padding: 12px 0;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--serif); }
-  .recent .open:hover { color: var(--accent); }
-  .recent .lang { color: var(--muted); padding: 0 12px; font-size: .875rem; }
-  .recent .del { border: 0; background: none; color: var(--muted); padding: 8px; }
+  .wrap.library { max-width: 90rem; }
+  .library > header { border-bottom: 1px solid var(--line); }
+  .library h1 { font: 600 1.125rem/1.2 var(--sans); }
+  #librarySearch { flex: 0 1 32rem; min-width: 0; padding: 7px 10px; font: inherit; font-size: .875rem;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  #textImport { max-width: 44rem; margin: 20px auto; }
+  #textImport textarea { min-height: 12rem; }
+  .recent { margin: 20px 0; }
+  .recent h2 { font-size: 1rem; margin: 0 0 12px; }
+  .recent ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 20px 14px;
+    list-style: none; margin: 0; padding: 0; }
+  .recent li { position: relative; min-width: 0; }
+  .recent .open { display: block; width: 100%; padding: 0; border: 0; background: transparent; text-align: start; }
+  .recent .cover { display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden;
+    aspect-ratio: 2 / 3; padding: 12%; background: var(--surface); border: 1px solid var(--line); border-radius: 4px;
+    overflow-wrap: anywhere; font: 600 clamp(.875rem, 1.6vw, 1.125rem)/1.35 var(--serif); }
+  .recent .open:hover .cover { background: var(--hover); }
+  .recent .book-name, .recent .lang { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .recent .book-name { margin-top: 5px; font-size: .875rem; }
+  .recent .lang { color: var(--muted); font-size: .75rem; }
+  .recent .del { position: absolute; top: 4px; right: 4px; min-width: 32px; min-height: 32px; padding: 4px 7px;
+    color: var(--muted); border-radius: 5px; font-size: .8125rem; }
   .recent .del:hover { color: var(--danger); }
+  @media (max-width: 35rem) {
+    #librarySearch { flex: 1 0 100%; order: 1; }
+    .recent ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
+  }
 
-  #status { min-height: 1.5em; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .wrap.reading { --leaves: 1; --column-gap: 0px; max-width: none; padding: 0; }
+  .reading > header { display: none; }
+  #reader { position: relative; display: flex; height: 100dvh; background: var(--paper); }
+  .reading-view { position: relative; flex: 1; min-width: 0;
+    display: grid; grid-template-rows: auto auto minmax(4rem, 1fr) auto; }
+  .reader-bar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px;
+    background: var(--surface); font-size: .8125rem; }
+  .reader-top { grid-row: 1; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr); }
+  .reader-bar .tools { display: flex; align-items: center; gap: 4px; }
+  .reader-bar .tools:last-child { justify-content: flex-end; }
+  .reader-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+  .icon-button { min-width: 36px; min-height: 40px; padding: 0 7px; border: 0; border-radius: 5px;
+    display: inline-flex; align-items: center; justify-content: center; background: transparent; }
+  .icon-button:hover, .icon-button[aria-expanded="true"], .icon-button[aria-pressed="true"] { background: var(--hover); }
+  .icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6;
+    stroke-linecap: round; stroke-linejoin: round; }
+  #reader:not(.show-tools) .reader-top, #reader:not(.show-tools) #pager { visibility: hidden; }
+  #status { grid-row: 2; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 8px;
+    align-items: center; padding: 2px var(--reader-margin, 24px); font-size: .8125rem; }
+  #retry { padding: 3px 7px; }
   #status.error, p.error { color: var(--danger); }
-  #text { font: 1.35rem/2 var(--serif); margin: 12px 0 160px; overflow-wrap: anywhere; }
-  #text p { margin: 0 0 1em; }
-  #text:has(+ .pager:not([hidden])) { margin-bottom: 32px; }
-  .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 160px;
-    color: var(--muted); font-variant-numeric: tabular-nums; }
+  #text { position: relative; grid-row: 3; display: grid; grid-template-columns: repeat(var(--leaves), minmax(0, 1fr));
+    gap: var(--column-gap); width: 100%; max-width: 90rem; margin-inline: auto;
+    padding: 4px var(--reader-margin, 24px); touch-action: pan-y pinch-zoom; }
+  .leaf { display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; }
+  .leaf-body, #pageMeasure { display: flow-root; overflow-wrap: anywhere; min-width: 0;
+    font: var(--reader-font-size, 18px)/var(--reader-line-height, 1.4) var(--reader-font-family, Georgia, serif);
+    text-align: justify; hyphens: auto; }
+  .leaf-body p, #pageMeasure p { margin: 0 0 .6em; }
+  .leaf-body .chapter-start:not(:first-child), #pageMeasure .chapter-start:not(:first-child) { margin-top: .75em; }
+  .leaf-body p:last-child, #pageMeasure p:last-child { margin-bottom: 0; }
+  #text.single > .leaf { grid-column: 1 / -1; justify-self: center; width: calc((100% - var(--column-gap)) / var(--leaves)); }
+  #pageProbe { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+  .reader-footer { grid-row: 4; position: relative; padding-bottom: env(safe-area-inset-bottom); }
+  .pager { justify-content: space-between; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pager input { flex: 1; min-width: 0; margin: 0 8px; accent-color: var(--accent); }
+  .resting-progress { position: absolute; right: var(--reader-margin, 24px); bottom: env(safe-area-inset-bottom);
+    padding: 6px 0; background: transparent; border: 0; color: var(--muted); font: .75rem/1.4 var(--sans); }
+  #reader.show-tools .resting-progress { visibility: hidden; }
+  .mobile-tool { display: none; }
+  #readerSidebar { flex: 0 0 15rem; display: flex; flex-direction: column; min-width: 0; z-index: 3;
+    background: var(--surface); border-right: 1px solid var(--line); }
+  .sidebar-top { justify-content: space-between; }
+  #sectionSearch { min-width: 0; margin: 0 12px 8px; padding: 7px 9px; font: inherit; font-size: .875rem;
+    color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; }
+  #sectionList { overflow: auto; margin: 0; padding: 4px 8px; list-style: none; }
+  .sidebar-tabs { margin-top: auto; justify-content: space-around; border-top: 1px solid var(--line); }
+  #sectionList button { width: 100%; padding: 7px 9px; border: 0; text-align: start; font-size: .875rem; }
+  #sectionList button:hover, #sectionList button[aria-current] { background: var(--hover); }
+  #sectionList .muted { padding: 7px 9px; font-size: .875rem; }
+  .reader-settings { width: min(27rem, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .reader-settings::backdrop { background: #0005; }
+  .settings-body { display: grid; gap: 12px; padding: 8px 16px 16px; }
+  .settings-body label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .settings-body input { width: 45%; accent-color: var(--accent); }
+  #aiSettings select { min-width: 0; max-width: 70%; }
+  #aiStatus { margin: 0; overflow-wrap: anywhere; font-size: .875rem; white-space: pre-line; }
+  #readerFont { min-width: 0; max-width: 66%; }
+  .font-preview { margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper);
+    font: var(--reader-font-size, 18px)/var(--reader-line-height, 1.4) var(--reader-font-family, Georgia, serif); }
+  @media (min-width: 52rem) {
+    .wrap.reading:not([data-columns="single"]) { --leaves: 2; --column-gap: clamp(16px, 2vw, 36px); }
+  }
+  .wrap.reading[data-columns="facing"] { --leaves: 2; --column-gap: clamp(12px, 2vw, 36px); }
+  @media (max-width: 63.99rem) {
+    #readerSidebar { position: absolute; inset: 0 auto 0 0; width: min(18rem, 84vw); box-shadow: 6px 0 18px var(--shadow); }
+  }
+  @media (max-width: 47.99rem) {
+    .reader-top { grid-template-columns: 1fr 1fr; }
+    .reader-title { display: none; }
+    .reader-bar .icon-button { min-width: 44px; min-height: 44px; }
+    .pager { justify-content: space-around; }
+    .desktop-tool { display: none; }
+    .mobile-tool { display: inline-flex; }
+  }
   .w { border-radius: 4px; padding: .1em 0; cursor: help; }
   .w.wait { color: var(--muted); }
   .w.on { background: var(--mark); box-shadow: 0 0 0 2px var(--mark); }
@@ -72,66 +167,293 @@
 
   #tip {
     position: fixed; left: 0; top: 0; z-index: 10; max-width: min(26rem, calc(100vw - 24px)); width: max-content;
-    padding: 8px 14px; border-radius: 10px; background: var(--tip); color: var(--tip-ink);
+    max-height: calc(100dvh - 16px); overflow: auto; padding: 8px 14px; border-radius: 8px;
+    background: var(--tip); color: var(--tip-ink); box-shadow: 0 4px 18px var(--shadow);
     font: 1.1rem/1.6 var(--gloss); pointer-events: none; text-align: center;
   }
-  .actions { display: flex; gap: 8px; }
+  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .actions button { padding: 6px 10px; font-size: .875rem; }
   #tip .say { display: block; font: 1rem/1.5 var(--sans); }
   #tip .say b { font-weight: 600; }
   #tip .ipa { color: var(--tip-muted); }
   #tip .unit { display: block; font: italic .9rem/1.4 var(--serif); color: var(--tip-muted); }
   #tip .sent { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--tip-muted) 45%, transparent);
     font-size: 1rem; text-align: start; }
+  #tip.pinned { pointer-events: auto; }
+  #tip .keep { display: block; margin: 8px auto 2px; padding: 4px 12px; font: .9rem/1.4 var(--sans);
+    background: transparent; color: var(--tip-ink); border-color: var(--tip-muted); }
+  #tip .keep[aria-pressed="true"] { border-color: transparent; }
+  #tip .star { display: block; font: .8rem/1.4 var(--sans); color: var(--tip-muted); }
+  .w.saved { text-decoration: underline dotted var(--accent) 2px; text-underline-offset: .3em; }
+
+  /* Practice */
+  .muted { color: var(--muted); }
+  .tabs { display: flex; gap: 4px; margin: 0 0 24px; border-bottom: 1px solid var(--line); }
+  .tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 12px; color: var(--muted); }
+  .tab[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; margin: 0 0 48px; }
+  .card .head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+  .card h2 { margin: 0; font: 600 2rem/1.3 var(--serif); }
+  .card .ipa { color: var(--muted); }
+  .card label { display: block; margin: 20px 0 6px; font-weight: 600; }
+  .card input, .card textarea { display: block; width: 100%; min-height: 0; padding: 10px 12px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--bg); color: var(--ink); font: 1.1rem/1.5 var(--serif); resize: vertical; }
+  .card input { font-family: var(--gloss); }
+  button.quiet { border-color: transparent; background: none; padding: 4px 8px; }
+  button.link { border: 0; background: none; padding: 4px 0; color: var(--accent); text-decoration: underline; font-size: .9rem; }
+  .context { font: italic 1.05rem/1.6 var(--serif); color: var(--muted); margin: 4px 0 0; }
+  .context mark { background: var(--mark); color: var(--ink); font-style: normal; border-radius: 3px; }
+  #pResult { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .verdict { margin: 0 0 10px; font-family: var(--gloss); }
+  .verdict b { display: block; font-family: var(--sans); }
+  .verdict .note { display: block; }
+  .verdict.ok b { color: var(--accent); }
+  .verdict.bad b { color: var(--danger); }
+  blockquote { margin: 0 0 8px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--bg);
+    font: 1.15rem/1.6 var(--serif); border-radius: 0 8px 8px 0; }
+  #pCopy.right { border-color: var(--accent); }
+  .example { margin: 12px 0 0; font-family: var(--serif); }
+  .words { list-style: none; margin: 0 0 48px; padding: 0; }
+  .words li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px;
+    padding: 10px 0; border-top: 1px solid var(--line); }
+  .words .w-word { font: 600 1.1rem/1.4 var(--serif); }
+  .words .w-meaning { grid-column: 1; color: var(--muted); font-family: var(--gloss); overflow-wrap: anywhere; text-align: left; }
+  .words .w-when { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); font-size: .875rem; text-align: end; }
+  .words .del { grid-column: 3; grid-row: 1 / span 2; border: 0; background: none; color: var(--muted); padding: 8px; }
+  .words .del:hover { color: var(--danger); }
+  .chip { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 99px; font: 600 .75rem/1.6 var(--sans);
+    vertical-align: middle; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+  .chip.learned { color: var(--accent); border-color: var(--accent); }
+  .chip.struggling { color: var(--danger); border-color: var(--danger); }
 </style>
 </head>
 <body>
-<div class="wrap">
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 5h4v14H4zM10 5h3v14h-3zM15 6l3-1 4 13-3 1z"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M19 11v9H4V5h9M10 14l1-4 8-8 3 3-8 8z"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></symbol>
+  <symbol id="i-translate" viewBox="0 0 24 24"><path d="M3 6h11M8.5 3v3M5 9c2 4 5 6 8 7M12 6c-1 5-4 8-8 10m10 5 4-10 4 10m-7-3h6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+  <symbol id="i-first" viewBox="0 0 24 24"><path d="m12 6-6 6 6 6m6-12-6 6 6 6"/></symbol>
+  <symbol id="i-last" viewBox="0 0 24 24"><path d="m6 6 6 6-6 6m6-12 6 6-6 6"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3M4 13h3v7H4zM17 13h3v7h-3z"/></symbol>
+  <symbol id="i-color" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+  <symbol id="i-progress" viewBox="0 0 24 24"><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><path d="m5 20 7-16 7 16M8 14h8"/></symbol>
+</svg>
+<div class="wrap library" id="app">
   <header>
-    <h1>Hover Reader</h1>
-    <div class="actions" id="actions" hidden>
-      <button id="sound"></button>
-      <button id="new">New text</button>
+    <h1 id="appTitle">Library</h1>
+    <input id="librarySearch" type="search" placeholder="Search library" aria-label="Search library" autocomplete="off">
+    <div class="actions">
+      <button id="addText" aria-label="Add text" aria-controls="textImport" aria-expanded="false" title="Add text">＋</button>
+      <button id="libraryModel">AI model</button>
+      <button id="practiceBtn">Practice</button>
+      <button id="back" hidden>← Back</button>
     </div>
   </header>
 
   <main id="compose">
-    <textarea id="input" aria-label="English text" placeholder="Paste an English text here, or drop an EPUB file" spellcheck="false"></textarea>
-    <div class="controls">
-      <button class="primary" id="go" disabled>Start reading</button>
-      <label>Translate to <select id="lang"></select></label>
-      <button id="openEpub">Open EPUB…</button>
-      <input type="file" id="epubFile" accept=".epub,application/epub+zip" hidden>
-      <span class="count" id="count"></span>
+    <div id="textImport" hidden>
+      <textarea id="input" aria-label="English text" placeholder="Paste an English text here, or drop an EPUB file" spellcheck="false"></textarea>
+      <div class="controls">
+        <button class="primary" id="go" disabled>Start reading</button>
+        <label>Translate to <select id="lang"></select></label>
+        <button id="openEpub">Open EPUB…</button>
+        <input type="file" id="epubFile" accept=".epub,application/epub+zip" hidden>
+        <span class="count" id="count"></span>
+      </div>
     </div>
     <p class="error" id="composeError" role="alert" hidden></p>
     <section class="recent" id="recent" hidden>
-      <h2>Saved texts</h2>
+      <h2>Bookshelf</h2>
+      <p class="muted" id="libraryEmpty" hidden>No matching texts.</p>
       <ul id="recentList"></ul>
     </section>
   </main>
 
   <main id="reader" hidden>
-    <div id="status" role="status"><span id="statusText"></span><button id="retry" hidden>Try again</button></div>
-    <article id="text" lang="en"></article>
-    <nav class="pager" id="pager" aria-label="Pages" hidden>
-      <button id="prev">← Previous</button>
-      <span id="pageNo"></span>
-      <button id="next">Next →</button>
+    <aside id="readerSidebar" aria-label="Contents and search" hidden>
+      <div class="reader-bar sidebar-top"><strong>Contents</strong>
+        <button class="icon-button" id="closeSidebar" aria-label="Close contents" title="Close contents"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <input id="sectionSearch" type="search" placeholder="Search in book" aria-label="Search in book" autocomplete="off">
+      <ul id="sectionList"></ul>
+      <div class="reader-bar sidebar-tabs" aria-label="Sidebar views">
+        <button class="icon-button" id="contentsTab" aria-label="Table of contents" title="Table of contents" aria-pressed="true"><svg aria-hidden="true"><use href="#i-list"/></svg></button>
+        <button class="icon-button" id="bookmarksTab" aria-label="Bookmarks" title="Bookmarks" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+      </div>
+    </aside>
+    <div class="reading-view">
+      <div class="reader-bar reader-top" aria-label="Reader toolbar">
+        <div class="tools">
+          <button class="icon-button desktop-tool" id="openSidebar" aria-label="Contents" title="Contents" aria-expanded="false" aria-controls="readerSidebar"><svg aria-hidden="true"><use href="#i-panel"/></svg></button>
+          <button class="icon-button" id="new" aria-label="Library" title="Library"><svg aria-hidden="true"><use href="#i-library"/></svg></button>
+          <button class="icon-button" id="bookmark" aria-label="Bookmark this page" title="Bookmark this page" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+          <button class="icon-button" id="translateToggle" aria-label="Show word translations" title="Show word translations" aria-pressed="true"><svg aria-hidden="true"><use href="#i-translate"/></svg></button>
+        </div>
+        <div class="reader-title" id="readerTitle"></div>
+        <div class="tools">
+          <button class="icon-button" id="readerPractice" aria-label="Practice" title="Practice"><svg aria-hidden="true"><use href="#i-note"/></svg></button>
+          <button class="icon-button" id="readerView" aria-label="View settings" title="View settings"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+          <button class="icon-button" id="closeTools" aria-label="Hide toolbars" title="Hide toolbars"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+      </div>
+      <div id="status" role="status" hidden><span id="statusText"></span><button id="retry" hidden>Try again</button></div>
+      <article id="text" lang="en" aria-label="Reading text" tabindex="0">
+        <div class="leaf"><div class="leaf-body" id="leftPage"></div></div>
+        <div class="leaf" id="rightLeaf" hidden><div class="leaf-body" id="rightPage"></div></div>
+        <div id="pageProbe" aria-hidden="true"><div id="pageMeasure"></div></div>
+      </article>
+      <div class="reader-footer">
+        <nav class="reader-bar pager" id="pager" aria-label="Pages">
+          <button class="icon-button desktop-tool" id="jumpStart" aria-label="Beginning" title="Beginning"><svg aria-hidden="true"><use href="#i-first"/></svg></button>
+          <button class="icon-button desktop-tool" id="prev" aria-label="Previous page" title="Previous page"><svg aria-hidden="true"><use href="#i-left"/></svg></button>
+          <span class="desktop-tool" id="readingProgress" role="status" aria-label="Reading progress"></span>
+          <input class="desktop-tool" id="readingPosition" type="range" min="0" max="1000" aria-label="Reading position">
+          <button class="icon-button desktop-tool" id="sound" aria-label="Pronunciation audio"><svg aria-hidden="true"><use href="#i-audio"/></svg></button>
+          <button class="icon-button desktop-tool" id="next" aria-label="Next page" title="Next page"><svg aria-hidden="true"><use href="#i-right"/></svg></button>
+          <button class="icon-button desktop-tool" id="jumpEnd" aria-label="End" title="End"><svg aria-hidden="true"><use href="#i-last"/></svg></button>
+          <button class="icon-button mobile-tool" id="mobileContents" aria-label="Contents" aria-expanded="false" aria-controls="readerSidebar"><svg aria-hidden="true"><use href="#i-list"/></svg></button>
+          <button class="icon-button mobile-tool" id="mobileColor" aria-label="Color"><svg aria-hidden="true"><use href="#i-color"/></svg></button>
+          <button class="icon-button mobile-tool" id="mobileProgress" aria-label="Reading progress"><svg aria-hidden="true"><use href="#i-progress"/></svg></button>
+          <button class="icon-button mobile-tool" id="mobileLayout" aria-label="Font and layout"><svg aria-hidden="true"><use href="#i-type"/></svg></button>
+          <button class="icon-button mobile-tool" id="mobileSound" aria-label="Pronunciation audio"><svg aria-hidden="true"><use href="#i-audio"/></svg></button>
+        </nav>
+        <button class="resting-progress" id="showTools" aria-label="Show reader toolbars" title="Show reader toolbars"></button>
+      </div>
+    </div>
+    <dialog class="reader-settings" id="readerSettings" aria-labelledby="prefsTitle">
+      <div class="reader-bar sidebar-top"><strong id="prefsTitle">Font &amp; Layout</strong>
+        <form method="dialog"><button class="icon-button" aria-label="Close settings"><svg aria-hidden="true"><use href="#i-close"/></svg></button></form>
+      </div>
+      <div class="settings-body" id="readerPrefs">
+        <label>Theme mode <select name="mode"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <label>Theme color <select name="palette"><option value="default">Default</option><option value="gray">Gray</option><option value="sepia">Sepia</option></select></label>
+        <label>Reading font
+          <select name="font" id="readerFont">
+            <optgroup label="Bundled fonts">
+              <option>Crimson Pro</option>
+              <option>EB Garamond</option>
+              <option>Libre Baskerville</option>
+              <option>Libre Caslon Text</option>
+              <option>Literata</option>
+              <option>Lora</option>
+              <option>Merriweather</option>
+              <option>Newsreader</option>
+              <option>PT Serif</option>
+              <option>Source Serif 4</option>
+              <option>Vollkorn</option>
+            </optgroup>
+            <optgroup label="System fonts">
+              <option>Georgia</option>
+              <option>Palatino</option>
+              <option>Times New Roman</option>
+            </optgroup>
+          </select>
+        </label>
+        <p class="font-preview">The morning light fell across the open book.</p>
+        <label>Font size <output></output><input name="size" type="range" min="14" max="30" step="1"></label>
+        <label>Page margin <output></output><input name="margin" type="range" min="8" max="64" step="2"></label>
+        <label>Line spacing <output></output><input name="spacing" type="range" min="1.2" max="2.2" step="0.1"></label>
+        <label>Columns <select name="columns"><option value="auto">Auto</option><option value="single">Single page</option><option value="facing">Facing pages</option></select></label>
+        <button id="readerModel">AI provider and model</button>
+      </div>
+    </dialog>
+    <dialog class="reader-settings" id="readerNavigation" aria-labelledby="navigationTitle">
+      <div class="reader-bar sidebar-top"><strong id="navigationTitle">Reading Progress</strong>
+        <form method="dialog"><button class="icon-button" aria-label="Close reading progress"><svg aria-hidden="true"><use href="#i-close"/></svg></button></form>
+      </div>
+      <div class="settings-body">
+        <label><span id="mobileReadout">Position</span><input id="mobilePosition" type="range" min="0" max="1000" aria-label="Reading position"></label>
+        <div class="reader-bar sidebar-top"><button id="mobilePrev">← Previous</button><button id="mobileNext">Next →</button></div>
+      </div>
+    </dialog>
+  </main>
+
+  <main id="practice" hidden>
+    <nav class="tabs" aria-label="Practice">
+      <button class="tab" id="tabToday" aria-pressed="true">Today</button>
+      <button class="tab" id="tabWords" aria-pressed="false">My words</button>
     </nav>
+
+    <section id="today">
+      <p class="muted" id="drillProgress"></p>
+      <div class="card" id="card" hidden>
+        <div class="head">
+          <h2 id="pWord" lang="en"></h2>
+          <span class="ipa" id="pIpa" dir="ltr"></span>
+          <button class="quiet" id="pSay" aria-label="Say it">🔊</button>
+        </div>
+        <button class="link" id="pHint">Show where I saw it</button>
+        <p class="context" id="pContext" lang="en" hidden></p>
+
+        <label for="pMeaning">What does it mean?</label>
+        <input id="pMeaning" dir="auto" autocomplete="off" placeholder="In English or your language">
+        <label for="pSentence">Write a sentence with it</label>
+        <textarea id="pSentence" lang="en" rows="2" spellcheck="false"></textarea>
+        <div class="controls" id="pAsk">
+          <button class="primary" id="pCheck">Check</button>
+          <button id="pDontKnow">I don't know</button>
+          <span class="muted" id="pWait" hidden>Checking…</span>
+        </div>
+
+        <div id="pResult" hidden>
+          <p class="verdict" id="rMeaning"></p>
+          <p class="verdict" id="rSentence"></p>
+          <div id="rFix" hidden>
+            <p class="muted">Write this sentence to finish:</p>
+            <blockquote id="rExample" lang="en"></blockquote>
+            <textarea id="pCopy" lang="en" rows="2" spellcheck="false" aria-label="The sentence, typed"></textarea>
+          </div>
+          <p class="example" id="rBonus" hidden><span class="muted">Another example:</span> <span id="rBonusText" lang="en"></span></p>
+          <div class="controls">
+            <button class="primary" id="pNext">Next word</button>
+            <span class="muted" id="rStatus"></span>
+          </div>
+        </div>
+        <p class="error" id="pError" role="alert" hidden></p>
+      </div>
+      <div id="drillDone" hidden>
+        <p id="doneText"></p>
+        <p class="muted" id="nextText"></p>
+      </div>
+    </section>
+
+    <section id="wordsTab" hidden>
+      <p class="muted" id="wordsSummary"></p>
+      <ul class="words" id="wordsList"></ul>
+    </section>
   </main>
 </div>
+<dialog class="reader-settings" id="aiSettings" aria-labelledby="aiTitle">
+  <div class="reader-bar sidebar-top"><strong id="aiTitle">AI provider and model</strong>
+    <form method="dialog"><button class="icon-button" aria-label="Close AI settings"><svg aria-hidden="true"><use href="#i-close"/></svg></button></form>
+  </div>
+  <div class="settings-body">
+    <label>Provider <select id="provider"><option value="claude">Claude Code</option><option value="codex">Codex CLI</option></select></label>
+    <label>Model <select id="model"><option value="">Default</option></select></label>
+    <p id="aiStatus" class="muted" role="status"></p>
+    <button id="refreshModels">Refresh model list</button>
+  </div>
+</dialog>
 <div id="tip" role="tooltip" hidden></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const LANGS = ['Persian', 'Arabic', 'Azerbaijani', 'Chinese', 'French', 'German', 'Hindi', 'Italian', 'Japanese',
   'Korean', 'Kurdish', 'Polish', 'Portuguese', 'Russian', 'Spanish', 'Turkish', 'Ukrainian', 'Urdu'];
-const CHUNK_WORDS = 160;    // per Claude request
+const CHUNK_WORDS = 160;    // per translation request
 const MAX_SENTENCE = 60;    // words, see splitLong
 const PARALLEL = 3;
 const CONTEXT_CHARS = 1500; // surrounding text sent with each chunk
 const SAVE_EVERY = 1500;    // ms between writes while translations stream in
-const PAGE_WORDS = 350;     // books are shown a page at a time, cut at paragraphs
+const LEGACY_PAGE_WORDS = 350; // used to find the passage for an older saved page number
 const PAGE_BREAK = '\f';    // between chapters of a book, see epubText
 
 // Texts, translations and pronunciations live in the server's database.
@@ -156,6 +478,7 @@ const store = {
 
 const wordSeg = new Intl.Segmenter('en', { granularity: 'word' });
 const sentSeg = new Intl.Segmenter('en', { granularity: 'sentence' });
+const graphemeSeg = new Intl.Segmenter('en', { granularity: 'grapheme' });
 const ABBR = /(?:^|[\s("“])(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc|e\.g|i\.e|No|Fig|[A-Z])\.\s*$/;
 
 const isWord = (seg) => seg.isWordLike && /\p{L}/u.test(seg.segment);
@@ -187,37 +510,46 @@ function parse(raw) {
   const text = raw.replace(/\r\n?/g, '\n').replace(/[ \t ]+/g, ' ').trim()
     // Text copied from a PDF breaks lines mid-sentence: join those back together.
     .replace(/([^\s.!?:;"”])\n(?=\p{Ll})/gu, '$1 ');
-  const doc = { paras: [], sentences: [], words: [], pages: [] };
+  const doc = { paras: [], sentences: [], words: [], legacyPages: [] };
+  const paragraphs = [];
+  let offset = 0;
   for (const chapter of text.split(PAGE_BREAK)) {
-  let first = doc.paras.length, n = 0;
-  for (const para of chapter.split(/\n+/)) {
-    if (!para.trim()) continue;
-    if (n >= PAGE_WORDS) { doc.pages.push([first, doc.paras.length]); first = doc.paras.length; n = 0; }
-    const parts = [];
-    for (const { segment } of sentSeg.segment(para)) {
-      if (parts.length && ABBR.test(parts.at(-1))) parts[parts.length - 1] += segment;
-      else parts.push(segment);
-    }
-    const ids = parts.flatMap(splitLong).map((sentence) => {
-      const s = { id: doc.sentences.length, text: sentence, tokens: [], words: [] };
-      for (const seg of wordSeg.segment(sentence)) {
-        if (isWord(seg)) {
-          const id = doc.words.length;
-          doc.words.push(seg.segment);
-          s.words.push(id);
-          s.tokens.push(id);
-        } else s.tokens.push(seg.segment);
+    const first = doc.paras.length;
+    let pageStart = offset, wordCount = 0;
+    for (const para of chapter.split(/\n+/)) {
+      if (!para.trim()) continue;
+      const startsChapter = doc.paras.length === first;
+      if (wordCount >= LEGACY_PAGE_WORDS) { doc.legacyPages.push(pageStart); pageStart = offset; wordCount = 0; }
+      const start = offset;
+      const parts = [];
+      for (const { segment } of sentSeg.segment(para)) {
+        if (parts.length && ABBR.test(parts.at(-1))) parts[parts.length - 1] += segment;
+        else parts.push(segment);
       }
-      doc.sentences.push(s);
-      n += s.words.length;
-      return s.id;
-    });
-    doc.paras.push(ids);
+      const ids = parts.flatMap(splitLong).map((sentence) => {
+        const s = { id: doc.sentences.length, text: sentence, tokens: [], words: [], start: offset, end: offset + sentence.length };
+        for (const seg of wordSeg.segment(sentence)) {
+          if (isWord(seg)) {
+            const id = doc.words.length;
+            doc.words.push(seg.segment);
+            s.words.push(id);
+            s.tokens.push(id);
+          } else s.tokens.push(seg.segment);
+        }
+        doc.sentences.push(s);
+        wordCount += s.words.length;
+        offset = s.end;
+        return s.id;
+      });
+      doc.paras.push({ start, end: offset, ids, startsChapter });
+      paragraphs.push(para);
+      offset++; // one newline between paragraphs, including at a chapter break
+    }
+    if (doc.paras.length > first) doc.legacyPages.push(pageStart);
   }
-  if (doc.paras.length > first) doc.pages.push([first, doc.paras.length]);
-  }
-  // Only books (texts with chapter breaks) are paged; anything pasted stays one page.
-  if (!text.includes(PAGE_BREAK) || !doc.pages.length) doc.pages = [[0, doc.paras.length]];
+  if (!text.includes(PAGE_BREAK) || !doc.legacyPages.length) doc.legacyPages = [0];
+  doc.text = paragraphs.join('\n');
+  doc.breaks = Array.from(doc.text.matchAll(/\s+(?=\S)/gu), (match) => match.index + match[0].length);
   return doc;
 }
 
@@ -250,12 +582,12 @@ function requestBody(c, chunk) {
     lang: c.lang,
     before: before.slice(-CONTEXT_CHARS),
     after: after.slice(0, CONTEXT_CHARS),
-    // Ids sent to Claude are local to the chunk, so they stay short.
+    // IDs are local to the chunk, so they stay short.
     sentences: chunk.map((s, i) => ({ id: i, text: s.text.trim(), words: [] })),
   };
 }
 
-async function translateChunk(c, chunk, signal) {
+async function translateChunk(c, chunk, signal, engine) {
   const body = requestBody(c, chunk);
   const global = [];
   chunk.forEach((s, i) => s.words.forEach((w) => {
@@ -270,7 +602,7 @@ async function translateChunk(c, chunk, signal) {
     if (!value) return;
     if (m[1]) {
       const s = chunk[Number(m[2])];
-      if (s) { c.sents[s.id] = value; refreshTip(); }
+      if (s) { c.sents[s.id] = value; if (by) c.by[s.id] = by; refreshTip(); }
       return;
     }
     const ids = [];
@@ -281,12 +613,14 @@ async function translateChunk(c, chunk, signal) {
     if (ids.length) setGloss(c, ids, value);
   };
 
-  await ask('/api/translate', body, signal, onLine);
+  let by = null; // the model answering now: in Auto, Sonnet may take over part of the chunk
+  await ask('/api/translate', body, signal, onLine, { engine, onModel: (m) => { by = m; } });
 }
 
-async function ask(path, body, signal, onLine) {
+async function ask(path, body, signal, onLine, { engine, onModel } = {}) {
+  const choice = engine ?? await currentAiEngine();
   const res = await fetch(path, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal,
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, ...choice }), signal,
   });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Server error ${res.status}`);
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -302,6 +636,7 @@ async function ask(path, body, signal, onLine) {
       const msg = JSON.parse(l);
       if (msg.error) throw new Error(msg.error);
       if (msg.done) done = true;
+      if (msg.model) onModel?.(msg.model);
       if (msg.line) onLine(msg.line);
     }
   }
@@ -318,7 +653,7 @@ const CONTEXTUAL = new Set(`abuse abuses advocate alternate attribute bass bow b
   lead leads live lives minute moderate object objects perfect permit polish present presents produce progress project
   projects protest read rebel record records refuse reject resume row rows separate sewer subject subjects suspect
   suspects tear tears transfer transport upset use used uses wind winds wound`.split(/\s+/));
-const IPA_WORDS = 120; // per Claude request
+const IPA_WORDS = 120; // per pronunciation request
 const IPA = new Map(); // filled from the database by init()
 const ipaKey = (w) => w.toLowerCase().replace(/’/g, "'");
 
@@ -348,7 +683,7 @@ function passage(doc, { id, s }) {
   return `${join(s.tokens.slice(0, at)).slice(-120)}**${doc.words[id]}**${join(s.tokens.slice(at + 1)).slice(0, 120)}`;
 }
 
-async function loadIpa(c, signal) {
+async function loadIpa(c, signal, engine) {
   for (let pass = 0; pass < 2; pass++) {
     const todo = missingIpa(c);
     const worker = async () => {
@@ -365,7 +700,7 @@ async function loadIpa(c, signal) {
           if (it.s) c.ctxSay[it.id] = [ipa, (m[3] || '').trim()];
           else { IPA.set(it.key, ipa); found[it.key] = ipa; }
           refreshTip();
-        });
+        }, { engine });
       } finally {
         if (Object.keys(found).length) await api('POST', '/api/ipa', found).catch(() => {}); // only a cache
       }
@@ -393,9 +728,13 @@ function pickVoice() {
 }
 
 function showSound() {
-  $('sound').textContent = !voice ? 'No English voice' : soundOn ? 'Sound on' : 'Sound off';
-  $('sound').disabled = !voice;
-  $('sound').setAttribute('aria-pressed', String(soundOn));
+  const label = !voice ? 'No English voice' : 'Pronunciation audio';
+  for (const id of ['sound', 'mobileSound']) {
+    $(id).disabled = !voice;
+    $(id).title = label;
+    $(id).setAttribute('aria-label', label);
+    $(id).setAttribute('aria-pressed', String(Boolean(voice && soundOn)));
+  }
 }
 
 function stopSpeaking() {
@@ -403,11 +742,14 @@ function stopSpeaking() {
   if (synth?.speaking || synth?.pending) synth.cancel();
 }
 
-let utterance = null; // kept referenced, or Chrome may drop it before it plays
 function speak(id) {
+  if (cur) sayAloud(cur.ctxSay[id]?.[1] || cur.doc.words[id]);
+}
+
+let utterance = null; // kept referenced, or Chrome may drop it before it plays
+function sayAloud(text, always = false) {
   stopSpeaking();
-  if (!soundOn || !voice || !cur) return;
-  const text = cur.ctxSay[id]?.[1] || cur.doc.words[id];
+  if (!(soundOn || always) || !voice) return;
   utterance = new SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = voice.lang;
@@ -418,10 +760,13 @@ function speak(id) {
 function setGloss(c, ids, t) {
   const g = { ids, t };
   for (const id of ids) {
-    if (!c.glosses[id]) c.ready++;
+    const old = c.glosses[id];
+    if (!old) c.ready++;
+    else old.ids = old.ids.filter((k) => k !== id); // translated again: it leaves its old group
     c.glosses[id] = g;
-    if (c === cur) c.els[id]?.classList.remove('wait');
+    if (c === cur) for (const el of c.els.get(id) || []) el.classList.remove('wait');
   }
+  if (c === cur) markSaved(c, ids);
   if (c === cur) { showProgress(c); refreshTip(); }
 }
 
@@ -431,17 +776,19 @@ async function run(c) {
   $('retry').hidden = true;
   c.busy = true;
   showProgress(c);
-  const ipa = loadIpa(c, ctl.signal).then(() => null, (e) => e);
+  const engine = await currentAiEngine();
+  if (ctl.signal.aborted) { c.busy = false; return; }
+  const ipa = loadIpa(c, ctl.signal, engine).then(() => null, (e) => e);
   try {
-    // Second pass picks up any words Claude skipped the first time.
+    // Second pass picks up any words the first pass missed.
     for (let pass = 0; pass < 2; pass++) {
       const queue = makeChunks(c.doc, missingSentences(c));
       if (!queue.length) break;
       const worker = async () => {
         while (queue.length) {
-          const from = c.doc.paras[c.doc.pages[c.page][0]]?.[0] ?? 0; // first sentence on the page
+          const from = upperBound(c.doc.sentences, c.position, (s) => s.end);
           const next = Math.max(0, queue.findIndex((chunk) => chunk.at(-1).id >= from));
-          await translateChunk(c, queue.splice(next, 1)[0], ctl.signal);
+          await translateChunk(c, queue.splice(next, 1)[0], ctl.signal, engine);
           save(c); // so a long text survives closing the tab
         }
       };
@@ -468,110 +815,444 @@ async function run(c) {
 function showProgress(c) {
   const total = c.doc.words.length;
   const ready = c.ready;
-  $('status').className = '';
-  if (c.busy && ready === total) $('statusText').textContent = 'Loading pronunciations. You can start reading.';
-  else if (c.busy) $('statusText').textContent = `Translating: ${ready} of ${total} words ready. You can start reading.`;
-  else if (ready < total) $('statusText').textContent = `${total - ready} words have no translation.`;
-  else $('statusText').textContent = 'Hover a word for its meaning and pronunciation. Click it for the whole sentence.';
-  if (c.unsaved) $('statusText').textContent += ` Not saved: ${c.unsaved}`;
-  $('retry').hidden = c.busy || ready === total;
+  let message = '';
+  if (c.busy && ready === total) message = 'Loading pronunciations…';
+  else if (c.busy) message = `Translating: ${ready} of ${total} words ready`;
+  else if (ready < total) message = `${total - ready} words have no translation.`;
+  if (c.unsaved) message = `${message} Not saved: ${c.unsaved}`.trim();
+  setReaderStatus(message, !c.busy && ready < total);
 }
 function showError(message) {
-  $('status').className = 'error';
+  setReaderStatus(message, true, true);
+}
+function setReaderStatus(message, retry, error = false) {
+  $('status').hidden = !message;
+  $('status').classList.toggle('error', error);
   $('statusText').textContent = message;
-  $('retry').hidden = false;
+  $('retry').hidden = !retry;
 }
 
 /* ---------- Views ---------- */
 
 function showReader(c) {
   cur = c;
-  $('compose').hidden = true;
-  $('reader').hidden = false;
-  $('actions').hidden = false;
-  showPage(c, c.page);
+  const firstLine = c.doc.text.split('\n', 1)[0].trim();
+  $('readerTitle').textContent = firstLine.length > 72 ? `${firstLine.slice(0, 71).trimEnd()}…` : firstLine;
+  $('readerTitle').title = firstLine;
+  $('sectionSearch').value = '';
+  setSidebarTab('contents');
+  showReaderTools(false);
+  showProgress(c);
+  showView('reader');
+  scrollTo(0, 0);
 }
 
-function showPage(c, n) {
-  const pages = c.doc.pages;
-  const page = Math.max(0, Math.min(n, pages.length - 1));
-  if (page !== c.page) { c.page = page; save(c); } // kept with the text, so reopening it comes back here
+// One of compose, reader and practice is shown at a time.
+function showView(name) {
   hideTip();
-  stopSpeaking();
-  c.els = [];
-  const root = $('text');
-  root.replaceChildren();
-  const [from, to] = pages[c.page];
-  for (const ids of c.doc.paras.slice(from, to)) {
+  for (const v of ['compose', 'reader', 'practice']) $(v).hidden = v !== name;
+  $('app').classList.toggle('reading', name === 'reader');
+  $('app').classList.toggle('library', name === 'compose');
+  $('appTitle').textContent = name === 'practice' ? 'Practice' : 'Library';
+  $('librarySearch').hidden = name !== 'compose';
+  $('addText').hidden = name !== 'compose';
+  $('practiceBtn').hidden = name === 'practice';
+  $('back').hidden = name !== 'practice';
+  if (name === 'reader') layoutReader();
+}
+
+/* ---------- Reader controls ---------- */
+
+const readerBookmarks = store.get('readerBookmarks', {});
+let translationsShown = store.get('translationsShown', true);
+let sidebarTab = 'contents';
+$('translateToggle').setAttribute('aria-pressed', String(translationsShown));
+
+function setSidebarTab(name) {
+  sidebarTab = name;
+  $('contentsTab').setAttribute('aria-pressed', String(name === 'contents'));
+  $('bookmarksTab').setAttribute('aria-pressed', String(name === 'bookmarks'));
+  if (!$('readerSidebar').hidden) renderSections();
+}
+
+function toggleBookmark() {
+  const { id, position } = cur;
+  const marks = readerBookmarks[id] || [];
+  readerBookmarks[id] = marks.includes(position)
+    ? marks.filter((offset) => offset !== position)
+    : [...marks, position].sort((a, b) => a - b);
+  store.set('readerBookmarks', readerBookmarks);
+  showBookmark();
+  if (!$('readerSidebar').hidden && sidebarTab === 'bookmarks') renderSections();
+}
+
+function showBookmark() {
+  const saved = (readerBookmarks[cur.id] || []).includes(cur.position);
+  $('bookmark').setAttribute('aria-pressed', String(saved));
+  $('bookmark').title = saved ? 'Remove bookmark' : 'Bookmark this page';
+}
+
+function showReaderTools(shown) {
+  const reader = $('reader');
+  if (!shown) showSidebar(false);
+  reader.classList.toggle('show-tools', shown);
+}
+
+function showSidebar(shown) {
+  if ($('readerSidebar').hidden === !shown) return;
+  $('readerSidebar').hidden = !shown;
+  for (const id of ['openSidebar', 'mobileContents']) $(id).setAttribute('aria-expanded', String(shown));
+  if (shown) renderSections();
+  layoutReader();
+}
+
+function renderSections() {
+  const { doc } = cur;
+  const query = $('sectionSearch').value.trim();
+  const rows = [];
+  if (query) {
+    const pattern = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (const hit of doc.text.matchAll(new RegExp(pattern, 'giu'))) {
+      const { index } = hit;
+      rows.push([index, doc.text.slice(Math.max(0, index - 28), index + hit[0].length + 38).trim()]);
+      if (rows.length === 60) break;
+    }
+  } else if (sidebarTab === 'bookmarks') {
+    for (const offset of readerBookmarks[cur.id] || []) {
+      if (offset >= doc.text.length) continue;
+      rows.push([offset, doc.text.slice(offset, offset + 75).trim()]);
+    }
+  } else {
+    for (const para of doc.paras.filter((p) => p.startsChapter)) {
+      const label = doc.text.slice(para.start, para.end).trim();
+      rows.push([para.start, label.length <= 72 ? label : `Section ${rows.length + 1}`]);
+    }
+  }
+  const list = $('sectionList');
+  list.replaceChildren(...rows.map(([offset, label]) => {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.dataset.position = offset;
+    row.append(button);
+    return row;
+  }));
+  if (!rows.length) {
+    const empty = document.createElement('li');
+    empty.className = 'muted';
+    empty.textContent = query ? 'No matches' : sidebarTab === 'bookmarks' ? 'No bookmarks' : 'No sections';
+    list.append(empty);
+  }
+  markCurrentSection();
+}
+
+function markCurrentSection() {
+  if ($('readerSidebar').hidden || $('sectionSearch').value.trim()) return;
+  let current;
+  for (const button of $('sectionList').querySelectorAll('button')) {
+    button.removeAttribute('aria-current');
+    const position = Number(button.dataset.position);
+    if (sidebarTab === 'contents' ? position <= cur.position : position === cur.position) current = button;
+  }
+  current?.setAttribute('aria-current', 'location');
+}
+
+const readerPrefs = $('readerPrefs');
+const readerDefaults = { mode: 'auto', palette: 'default', font: 'Libre Baskerville', size: '18', margin: '24', spacing: '1.4', columns: 'auto' };
+const readerFields = [...readerPrefs.querySelectorAll('input, select')];
+
+function applyReaderPrefs() {
+  const prefs = Object.fromEntries(readerFields.map((el) => [el.name, el.value]));
+  for (const el of readerFields) {
+    const output = el.parentElement.querySelector('output');
+    if (output) output.value = `${el.value}${el.name === 'spacing' ? '' : ' px'}`;
+  }
+  document.documentElement.dataset.mode = prefs.mode;
+  document.documentElement.dataset.palette = prefs.palette;
+  $('app').dataset.columns = prefs.columns;
+  const family = prefs.font === 'Palatino' ? '"Palatino Linotype", Palatino, "Book Antiqua"' : `"${prefs.font}"`;
+  $('reader').style.setProperty('--reader-font-family', `${family}, Georgia, serif`);
+  $('reader').style.setProperty('--reader-font-size', `${prefs.size}px`);
+  $('reader').style.setProperty('--reader-margin', `${prefs.margin}px`);
+  $('reader').style.setProperty('--reader-line-height', prefs.spacing);
+  return prefs;
+}
+
+const savedReaderPrefs = store.get('readerPrefs', {});
+for (const el of readerFields) {
+  el.value = savedReaderPrefs[el.name] ?? readerDefaults[el.name];
+  if (!el.value) el.value = readerDefaults[el.name];
+}
+applyReaderPrefs();
+readerPrefs.addEventListener('input', () => {
+  store.set('readerPrefs', applyReaderPrefs());
+  if (cur) cur.layout = null;
+  layoutReader();
+});
+
+function openReaderSettings(field) {
+  hideTip();
+  $('readerSettings').showModal();
+  readerPrefs.querySelector(`[name="${field}"]`).focus();
+}
+
+/* ---------- Facing pages ---------- */
+
+// First entry whose value is greater than the offset.
+function upperBound(entries, offset, valueOf = (entry) => entry) {
+  let low = 0, high = entries.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (valueOf(entries[middle]) <= offset) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+// The probe and the visible pages use the same markup, so browser line wrapping sets page breaks.
+function renderRange(c, from, to, visible = false) {
+  const { paras, sentences, words } = c.doc;
+  const fragment = document.createDocumentFragment();
+  for (let i = upperBound(paras, from, (p) => p.end); i < paras.length && paras[i].start < to; i++) {
+    const { ids, startsChapter } = paras[i];
     const p = document.createElement('p');
-    for (const sid of ids) {
-      const s = c.doc.sentences[sid];
+    if (startsChapter) p.className = 'chapter-start';
+    for (let j = upperBound(ids, from, (id) => sentences[id].end); j < ids.length && sentences[ids[j]].start < to; j++) {
+      const s = sentences[ids[j]];
       const el = document.createElement('span');
       el.className = 's';
+      if (visible) el.dataset.s = s.id;
+      let offset = s.start;
       for (const tok of s.tokens) {
-        if (typeof tok === 'string') { el.append(tok); continue; }
+        const isText = typeof tok === 'string';
+        const value = isText ? tok : words[tok];
+        const start = offset;
+        offset += value.length;
+        if (offset <= from) continue;
+        if (start >= to) break;
+        const text = value.slice(Math.max(0, from - start), to - start);
+        if (isText) { el.append(text); continue; }
         const w = document.createElement('span');
         w.className = c.glosses[tok] ? 'w' : 'w wait';
-        w.textContent = c.doc.words[tok];
-        w.dataset.w = tok;
-        w.dataset.s = sid;
-        c.els[tok] = w;
+        w.textContent = text;
+        if (visible) {
+          w.dataset.w = tok;
+          w.dataset.s = s.id;
+          if (!c.els.has(tok)) c.els.set(tok, []);
+          c.els.get(tok).push(w);
+        }
         el.append(w);
       }
       p.append(el);
     }
-    root.append(p);
+    fragment.append(p);
   }
-  $('pager').hidden = pages.length < 2;
-  $('pageNo').textContent = `Page ${c.page + 1} of ${pages.length}`;
-  $('prev').disabled = c.page === 0;
-  $('next').disabled = c.page === pages.length - 1;
-  scrollTo(0, 0);
-  showProgress(c);
+  return fragment;
 }
+
+// Bracket a single page before narrowing down its boundary.
+function furthestFit(count, at, fits) {
+  let low = 0, high = Math.min(16, count);
+  while (fits(at(high))) {
+    if (high === count) return at(high);
+    low = high;
+    high = Math.min(high * 2, count);
+  }
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (fits(at(middle))) low = middle;
+    else high = middle;
+  }
+  return low ? at(low) : null;
+}
+
+function fitPage(c, layout, edge, direction) {
+  const { breaks, text } = c.doc;
+  const forward = direction === 1;
+  const limit = forward ? text.length : 0;
+  const first = forward ? upperBound(breaks, edge) : upperBound(breaks, edge - 1) - 1;
+  const inside = forward ? breaks.length - first : first + 1;
+  const at = (step) => step <= inside ? breaks[first + direction * (step - 1)] : limit;
+  const probe = $('pageMeasure');
+  const fits = (position) => {
+    const [from, to] = forward ? [edge, position] : [position, edge];
+    probe.replaceChildren(renderRange(c, from, to));
+    return probe.getBoundingClientRect().height <= layout.height + .01;
+  };
+  const wholeWords = furthestFit(inside + 1, at, fits);
+  if (wholeWords !== null) return wholeWords;
+
+  // An unbroken run wider and taller than a page can continue at a grapheme boundary.
+  const nearest = at(1);
+  const base = Math.min(edge, nearest);
+  const segments = graphemeSeg.segment(text.slice(base, Math.max(edge, nearest)));
+  const graphemeAt = (distance) => {
+    const index = edge - base + direction * distance;
+    const g = segments.containing(forward ? index - 1 : index);
+    return base + g.index + (forward ? g.segment.length : 0);
+  };
+  return furthestFit(Math.abs(nearest - edge), graphemeAt, fits) ?? graphemeAt(1);
+}
+
+function makeSpread(c, layout, edge, direction) {
+  const ranges = [];
+  const limit = direction === 1 ? c.doc.text.length : 0;
+  for (let i = 0; i < layout.leaves && edge !== limit; i++) {
+    const otherEdge = fitPage(c, layout, edge, direction);
+    ranges.push(direction === 1 ? [edge, otherEdge] : [otherEdge, edge]);
+    edge = otherEdge;
+  }
+  if (direction === -1) ranges.reverse();
+  $('pageMeasure').replaceChildren();
+  return { ranges, start: ranges[0]?.[0] ?? 0, end: ranges.at(-1)?.[1] ?? 0, previous: null, next: null };
+}
+
+function renderSpread(c) {
+  const { ranges, start, end } = c.layout.spread;
+  const length = c.doc.text.length;
+  hideTip();
+  stopSpeaking();
+  c.els.clear();
+  const single = ranges.length < 2;
+  $('text').classList.toggle('single', single);
+  $('rightLeaf').hidden = single;
+  $('leftPage').replaceChildren(ranges[0] ? renderRange(c, ...ranges[0], true) : '');
+  $('rightPage').replaceChildren(ranges[1] ? renderRange(c, ...ranges[1], true) : '');
+  const total = Math.max(1, Math.ceil(length / 1200));
+  const current = Math.min(total, Math.floor(start / 1200) + 1);
+  const readout = `${current} / ${total}`;
+  const progress = start && end === length ? 1000 : length ? Math.round(1000 * start / length) : 0;
+  for (const id of ['readingProgress', 'showTools', 'mobileReadout']) $(id).textContent = readout;
+  for (const id of ['readingPosition', 'mobilePosition']) {
+    $(id).value = progress;
+    $(id).setAttribute('aria-valuetext', `${Math.floor(progress / 10)}% through text`);
+  }
+  for (const id of ['prev', 'mobilePrev', 'jumpStart']) $(id).disabled = start === 0;
+  for (const id of ['next', 'mobileNext', 'jumpEnd']) $(id).disabled = end === length;
+  markSaved(c);
+  showBookmark();
+  markCurrentSection();
+}
+
+function layoutReader() {
+  const c = cur;
+  if (!c || $('reader').hidden) return;
+  const { width, height } = $('leftPage').getBoundingClientRect();
+  const leaves = Number(getComputedStyle($('app')).getPropertyValue('--leaves'));
+  if (!width || !height || !leaves) return;
+  if (c.layout?.width === width && c.layout.height === height && c.layout.leaves === leaves) return;
+  const layout = c.layout = { width, height, leaves, spread: null };
+  $('pageMeasure').style.width = `${width}px`;
+  layout.spread = makeSpread(c, layout, c.position, 1);
+  renderSpread(c);
+}
+
+function turnPage(direction) {
+  layoutReader();
+  if (!cur?.layout) return false;
+  const c = cur, { layout } = c;
+  const { spread } = layout;
+  const forward = direction === 1;
+  const edge = forward ? spread.end : spread.start;
+  if (edge === (forward ? c.doc.text.length : 0)) return false;
+  const link = forward ? 'next' : 'previous';
+  const back = forward ? 'previous' : 'next';
+  const turned = spread[link] ??= makeSpread(c, layout, edge, direction);
+  turned[back] = spread;
+  displaySpread(c, turned);
+  return true;
+}
+
+function displaySpread(c, spread) {
+  c.layout.spread = spread;
+  c.position = spread.start;
+  c.page = upperBound(c.doc.legacyPages, c.position) - 1;
+  renderSpread(c);
+  save(c, true);
+  scrollTo(0, 0);
+}
+
+function jumpTo(position) {
+  layoutReader();
+  const c = cur;
+  if (!c?.layout || !c.doc.text.length || position === c.position) return;
+  const atEnd = position >= c.doc.text.length;
+  displaySpread(c, makeSpread(c, c.layout, atEnd ? c.doc.text.length : position, atEnd ? -1 : 1));
+}
+
+function jumpWithSlider(slider) {
+  const { text, breaks } = cur.doc;
+  const target = Math.round(text.length * Number(slider.value) / 1000);
+  const position = target >= text.length ? text.length : breaks[upperBound(breaks, target) - 1] ?? 0;
+  jumpTo(position);
+}
+
+new ResizeObserver(layoutReader).observe($('leftPage'));
+
+// Reflow when the selected font arrives, even if the page boxes stayed the same size.
+document.fonts.addEventListener('loadingdone', ({ fontfaces }) => {
+  const selected = $('readerFont').value;
+  if (!cur?.layout || !fontfaces.some((face) => face.family.replace(/^['"]|['"]$/g, '') === selected)) return;
+  cur.layout = null;
+  layoutReader();
+});
 
 function showCompose() {
   abort?.abort();
   stopSpeaking();
   cur = null;
-  hideTip();
-  $('reader').hidden = true;
-  $('actions').hidden = true;
-  $('compose').hidden = false;
+  showView('compose');
+  showTextImport(false);
   renderRecent();
   $('input').value = '';
   onInput();
-  $('input').focus();
+  $('addText').focus();
 }
 
 /* ---------- Saved texts ---------- */
 
-// Writes now, then at most every SAVE_EVERY while more arrives; one write at a time.
-function save(c) {
+// Bookmarks can wake the save loop while streaming translations are being batched.
+function save(c, pageTurn = false) {
   c.dirty = true;
-  c.saving ??= flush(c).finally(() => { c.saving = null; });
+  if (pageTurn) {
+    c.pageDirty = true;
+    c.resumeSaving?.();
+  }
+  c.saving ??= flush(c).finally(() => {
+    c.saving = null;
+    if (c.dirty) save(c);
+  });
 }
 
 async function flush(c) {
   while (c.dirty) {
-    c.dirty = false;
-    const groups = [...new Set(Object.values(c.glosses))].map((g) => [g.ids, g.t]);
+    c.dirty = c.pageDirty = false;
+    const groups = [...new Set(Object.values(c.glosses))].filter((g) => g.ids.length).map((g) => [g.ids, g.t]);
     const was = c.unsaved;
     try {
-      await api('PUT', `/api/texts/${c.id}`, { groups, sents: c.sents, ctxSay: c.ctxSay, page: c.page });
+      await api('PUT', `/api/texts/${c.id}`, { groups, sents: c.sents, by: c.by, ctxSay: c.ctxSay, page: c.page, position: c.position });
       c.unsaved = null;
     } catch (e) {
       c.unsaved = e.message;
-      if (e.status === 404) return; // removed meanwhile: do not bring it back
+      if (e.status === 404) { c.dirty = false; return; } // removed meanwhile: do not bring it back
     }
     if (c === cur && c.unsaved !== was && $('status').className !== 'error') showProgress(c);
-    await new Promise((r) => setTimeout(r, SAVE_EVERY));
+    if (!c.pageDirty) await new Promise((resolve) => {
+      const resume = () => { clearTimeout(timer); c.resumeSaving = null; resolve(); };
+      const timer = setTimeout(resume, SAVE_EVERY);
+      c.resumeSaving = resume;
+    });
   }
 }
 
 function load(item) {
-  // The page is kept with the text; older versions kept it in this browser.
-  const c = { id: item.id, lang: item.lang, doc: parse(item.text), page: item.page ?? store.get(`page:${item.id}`, 0), glosses: {}, sents: item.sents || {}, ctxSay: item.ctxSay || {}, ready: 0, unsaved: null };
+  const doc = parse(item.text);
+  const legacyPage = item.page ?? store.get(`page:${item.id}`, 0);
+  const oldPage = Number.isSafeInteger(legacyPage) ? Math.max(0, Math.min(legacyPage, doc.legacyPages.length - 1)) : 0;
+  const position = Number.isSafeInteger(item.position) && item.position >= 0 && item.position < doc.text.length
+    ? item.position : doc.legacyPages[oldPage];
+  const page = upperBound(doc.legacyPages, position) - 1;
+  const c = { id: item.id, lang: item.lang, doc, page, position, els: new Map(), glosses: {}, sents: item.sents || {}, by: item.by || {}, ctxSay: item.ctxSay || {}, ready: 0, unsaved: null };
   for (const [ids, t] of item.groups || []) { const g = { ids, t }; for (const id of ids) { if (!c.glosses[id]) c.ready++; c.glosses[id] = g; } }
   return c;
 }
@@ -581,32 +1262,57 @@ function composeError(e) {
   $('composeError').hidden = !e;
 }
 
+let libraryTexts = [];
+
+function showTextImport(shown) {
+  $('textImport').hidden = !shown;
+  $('addText').setAttribute('aria-expanded', String(shown));
+}
+
 async function renderRecent() {
-  let list;
-  try { list = await api('GET', '/api/texts'); } catch (e) { composeError(e); return; }
-  $('recent').hidden = !list.length;
-  $('recentList').replaceChildren(...list.map((item) => {
+  try { libraryTexts = await api('GET', '/api/texts'); } catch (e) { showTextImport(true); composeError(e); return; }
+  if (!libraryTexts.length) showTextImport(true);
+  renderBookshelf();
+}
+
+function renderBookshelf() {
+  const query = $('librarySearch').value.trim().toLowerCase();
+  const items = libraryTexts.filter((item) => `${item.title} ${item.lang}`.toLowerCase().includes(query));
+  $('recent').hidden = !libraryTexts.length;
+  $('libraryEmpty').hidden = items.length > 0;
+  $('recentList').replaceChildren(...items.map((item) => {
     const li = document.createElement('li');
+    const title = item.title.split(/[\n\f]/, 1)[0].trim() || 'Saved text';
     const open = document.createElement('button');
     open.className = 'open';
-    open.textContent = item.title;
+    open.title = title;
     open.onclick = async () => {
       try { openDoc(load(await api('GET', `/api/texts/${item.id}`))); } catch (e) { composeError(e); renderRecent(); }
     };
+    const cover = document.createElement('span');
+    cover.className = 'cover';
+    cover.textContent = title;
+    cover.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span');
+    name.className = 'book-name';
+    name.textContent = title;
     const lang = document.createElement('span');
     lang.className = 'lang';
     lang.textContent = item.lang;
     const del = document.createElement('button');
     del.className = 'del';
-    del.textContent = 'Remove';
+    del.textContent = '×';
+    del.title = 'Remove saved text';
+    del.setAttribute('aria-label', `Remove ${title}`);
     let sure = false; // removing is permanent, so it takes two clicks
     del.onclick = async () => {
       if (!sure) { sure = true; del.textContent = 'Really remove?'; return; }
       try { await api('DELETE', `/api/texts/${item.id}`); } catch (e) { if (e.status !== 404) return composeError(e); }
       renderRecent();
     };
-    del.onblur = () => { sure = false; del.textContent = 'Remove'; };
-    li.append(open, lang, del);
+    del.onblur = () => { sure = false; del.textContent = '×'; };
+    open.append(cover, name, lang);
+    li.append(open, del);
     return li;
   }));
 }
@@ -619,11 +1325,11 @@ function openDoc(c) {
 
 /* ---------- Tooltip ---------- */
 
-let active = null; // { word, pinned }
+let active = null; // { word, el, pinned }
 
-function setActive(wordId, pinned) {
+function setActive(el, pinned) {
   clearMarks();
-  active = { word: wordId, pinned };
+  active = { word: Number(el.dataset.w), el, pinned };
   refreshTip();
 }
 function clearMarks() {
@@ -633,14 +1339,16 @@ function hideTip() { clearTimeout(speakTimer); active = null; clearMarks(); $('t
 
 function refreshTip() {
   if (!active || !cur) return;
-  const c = cur, el = c.els[active.word], g = c.glosses[active.word];
+  const c = cur, { el } = active, g = c.glosses[active.word];
   const span = (cls, text, lang) => {
     const n = document.createElement('span');
     n.className = cls; n.textContent = text; n.dir = 'auto'; if (lang) n.lang = lang;
     return n;
   };
   clearMarks();
-  for (const id of g ? g.ids : [active.word]) c.els[id]?.classList.add('on');
+  for (const id of g ? g.ids : [active.word]) {
+    for (const part of c.els.get(id) || []) part.classList.add('on');
+  }
   const tip = $('tip');
   tip.replaceChildren();
   const ipa = ipaOf(c, active.word);
@@ -655,26 +1363,77 @@ function refreshTip() {
   }
   if (g &&g.ids.length > 1) tip.append(span('unit', g.ids.map((id) => c.doc.words[id]).join(' '), 'en'));
   tip.append(span('gloss', g ? g.t : c.busy ? 'Translating…' : 'No translation'));
+  const saved = savedWord(c, active.word);
   if (active.pinned) {
     const sid = Number(el.dataset.s);
-    el.parentElement.classList.add('on');
+    $('text').querySelectorAll(`.s[data-s="${sid}"]`).forEach((part) => part.classList.add('on'));
     tip.append(span('sent', c.sents[sid] || (c.busy ? 'Translating…' : 'No translation')));
-  }
+    if (c.by[sid]) tip.append(span('star', `Translated by ${c.by[sid]}`));
+    if (c.sents[sid] && !c.busy) {
+      const { provider, model } = retryEngine(c, sid);
+      const sonnet = provider === 'claude' && model === 'claude-sonnet-5-5';
+      againButton.textContent = c.again === sid ? 'Translating…' : sonnet ? 'Translate again with Sonnet' : 'Translate again';
+      againButton.disabled = c.again === sid;
+      tip.append(againButton);
+    }
+    keepButton.textContent = saved ? '★ Saved for practice' : '☆ Practice this';
+    keepButton.setAttribute('aria-pressed', String(Boolean(saved)));
+    tip.append(keepButton);
+  } else if (saved) tip.append(span('star', '★ saved for practice'));
+  tip.classList.toggle('pinned', active.pinned);
   tip.hidden = false;
   // A word can wrap over two lines, so anchor to the line box nearest the pointer.
   const r = el.getClientRects()[0], t = tip.getBoundingClientRect(), gap = 8;
   const x = Math.max(12, Math.min(r.left + r.width / 2 - t.width / 2, innerWidth - t.width - 12));
   const above = r.top - t.height - gap;
-  const y = above >= 8 ? above : r.bottom + gap;
+  const y = Math.max(8, Math.min(above >= 8 ? above : r.bottom + gap, innerHeight - t.height - 8));
   tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+}
+
+const keepButton = document.createElement('button');
+keepButton.className = 'keep';
+// Acts on press: the tip is redrawn whenever a translation streams in, and a button taken out and put
+// back between press and release gets no click. Keyboard presses (detail 0) still come as clicks.
+keepButton.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  if (active) toggleSaved(active.word);
+});
+keepButton.onclick = (e) => { if (e.detail === 0 && active) toggleSaved(active.word); };
+
+// Recheck a sentence using the selected provider and model.
+const againButton = document.createElement('button');
+againButton.className = 'keep';
+againButton.addEventListener('pointerdown', (e) => { // on press, as with keepButton
+  if (e.button !== 0) return;
+  e.preventDefault();
+  if (active) translateAgain(cur, active.word);
+});
+againButton.onclick = (e) => { if (e.detail === 0 && active) translateAgain(cur, active.word); };
+
+async function translateAgain(c, wordId) {
+  const sid = Number(c.els.get(wordId)?.[0]?.dataset.s);
+  if (!Number.isInteger(sid)) return;
+  if (c.again !== undefined && c.again !== null) return; // one at a time
+  c.again = sid;
+  refreshTip();
+  try {
+    await translateChunk(c, [c.doc.sentences[sid]], new AbortController().signal, retryEngine(c, sid));
+    save(c);
+  } catch (e) {
+    if (c === cur) showError(e.message === 'Failed to fetch' ? 'The local server is not running.' : e.message);
+  } finally {
+    c.again = null;
+    if (c === cur) refreshTip();
+  }
 }
 
 const wordAt = (e) => e.target.closest?.('.w');
 $('text').addEventListener('pointerover', (e) => {
   const w = wordAt(e);
-  if (w && e.pointerType === 'mouse' && !active?.pinned) {
+  if (translationsShown && w && e.pointerType === 'mouse' && !active?.pinned) {
     const id = Number(w.dataset.w);
-    setActive(id, false);
+    setActive(w, false);
     speakTimer = setTimeout(() => speak(id), HOVER_DELAY);
   }
 });
@@ -682,25 +1441,394 @@ $('text').addEventListener('pointerout', (e) => {
   if (wordAt(e) && e.pointerType === 'mouse' && !active?.pinned) hideTip();
 });
 document.addEventListener('click', (e) => {
-  const w = wordAt(e);
-  if (!w) { if (active) hideTip(); return; }
-  if (!getSelection().isCollapsed) return; // selecting text, not asking for a sentence
-  const id = Number(w.dataset.w);
-  if (active?.pinned && active.word === id) setActive(id, false);
-  else setActive(id, true);
-  speak(id); // clicking repeats the word, and is how touch screens hear it
+  if (e.target.closest?.('#tip')) return; // its button
+  if (e.target.closest?.('#text')) {
+    if (performance.now() - lastReaderTouch >= 650) activateReading(e);
+  } else if (active) hideTip();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') hideTip();
-  // Arrow keys turn the pages of a book, unless they are moving a caret or a menu.
-  if (!cur || $('reader').hidden || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select')) return;
-  if (e.key === 'ArrowLeft') showPage(cur, cur.page - 1);
-  else if (e.key === 'ArrowRight') showPage(cur, cur.page + 1);
+  if (!cur || $('reader').hidden || $('readerSettings').open || $('readerNavigation').open || $('aiSettings').open) return;
+  if (e.key === 'Escape') {
+    if (active) hideTip();
+    else if (!$('readerSidebar').hidden) showSidebar(false);
+    else if (!e.target.closest?.('input, textarea, select')) showReaderTools(!$('reader').classList.contains('show-tools'));
+    return;
+  }
+  if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'PageUp' || e.key === 'PageDown') {
+    if (e.shiftKey || !getSelection().isCollapsed) return;
+    if (turnPage(e.key === 'ArrowLeft' || e.key === 'PageUp' ? -1 : 1)) e.preventDefault();
+  } else if ((e.key === 's' || e.key === 'S') && active) toggleSaved(active.word, true);
 });
-$('prev').onclick = () => cur && showPage(cur, cur.page - 1);
-$('next').onclick = () => cur && showPage(cur, cur.page + 1);
+
+let readerTouch = null;
+let lastReaderTouch = -Infinity;
+$('text').addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' && e.isPrimary) {
+    readerTouch = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
+  }
+});
+$('text').addEventListener('pointercancel', () => { readerTouch = null; });
+$('text').addEventListener('pointerup', (e) => {
+  if (readerTouch?.id !== e.pointerId) return;
+  const x = e.clientX - readerTouch.x, y = e.clientY - readerTouch.y;
+  const duration = performance.now() - readerTouch.at;
+  readerTouch = null;
+  if (!getSelection().isCollapsed) return;
+  if (Math.abs(x) >= 48 && Math.abs(x) >= Math.abs(y) * 1.5) {
+    lastReaderTouch = performance.now();
+    turnPage(x < 0 ? 1 : -1);
+  } else if (Math.abs(x) <= 10 && Math.abs(y) <= 10 && duration < 500) {
+    lastReaderTouch = performance.now();
+    activateReading(e);
+  }
+});
+
+function activateReading(e) {
+  if (!getSelection().isCollapsed) return;
+  const word = wordAt(e);
+  if (word) {
+    if (!translationsShown) return;
+    setActive(word, !(active?.pinned && active.el === word));
+    speak(Number(word.dataset.w));
+    return;
+  }
+  hideTip();
+  const bounds = $('text').getBoundingClientRect();
+  const position = e.clientX - bounds.left;
+  const edge = Math.min(bounds.width * .15, 60);
+  if (position <= edge || position >= bounds.width - edge) turnPage(position <= edge ? -1 : 1);
+  else showReaderTools(!$('reader').classList.contains('show-tools'));
+}
+
+$('showTools').onclick = () => { showReaderTools(true); $('new').focus(); };
+$('closeTools').onclick = () => { showReaderTools(false); $('showTools').focus(); };
+$('openSidebar').onclick = $('mobileContents').onclick = () => showSidebar($('readerSidebar').hidden);
+$('bookmark').onclick = toggleBookmark;
+$('translateToggle').onclick = () => {
+  translationsShown = !translationsShown;
+  store.set('translationsShown', translationsShown);
+  $('translateToggle').setAttribute('aria-pressed', String(translationsShown));
+  if (!translationsShown) hideTip();
+};
+$('contentsTab').onclick = () => setSidebarTab('contents');
+$('bookmarksTab').onclick = () => setSidebarTab('bookmarks');
+$('closeSidebar').onclick = () => {
+  showSidebar(false);
+  (matchMedia('(max-width: 47.99rem)').matches ? $('mobileContents') : $('openSidebar')).focus();
+};
+$('sectionSearch').oninput = renderSections;
+$('sectionList').onclick = (e) => {
+  const result = e.target.closest('button[data-position]');
+  if (!result) return;
+  if (matchMedia('(max-width: 63.99rem)').matches) showSidebar(false);
+  jumpTo(Number(result.dataset.position));
+};
+$('readerView').onclick = $('mobileLayout').onclick = () => openReaderSettings('font');
+$('mobileColor').onclick = () => openReaderSettings('mode');
+$('mobileProgress').onclick = () => { hideTip(); $('readerNavigation').showModal(); };
+$('readingPosition').onchange = $('mobilePosition').onchange = (e) => jumpWithSlider(e.target);
+$('prev').onclick = $('mobilePrev').onclick = () => turnPage(-1);
+$('next').onclick = $('mobileNext').onclick = () => turnPage(1);
+$('jumpStart').onclick = () => jumpTo(0);
+$('jumpEnd').onclick = () => jumpTo(cur.doc.text.length);
 addEventListener('scroll', () => { if (active?.pinned) refreshTip(); else if (active) hideTip(); }, { passive: true });
 addEventListener('resize', hideTip);
+
+/* ---------- Words saved for practice ---------- */
+
+const SESSION = 20; // most words asked in one go
+const DAY = 24 * 60 * 60 * 1000;
+const STATUS = { new: 'New', learning: 'Learning', struggling: 'Needs work', learned: 'Learned' };
+let words = []; // everything saved, newest first
+const savedKeys = new Map(); // `${lang}|${key}` -> word
+const wordKey = (w) => w.toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ').trim(); // as in db.js
+
+function setWords(list) {
+  words = list;
+  savedKeys.clear();
+  for (const w of words) savedKeys.set(`${w.lang}|${w.key}`, w);
+  const due = dueWords().length;
+  $('practiceBtn').textContent = due ? `Practice · ${due}` : 'Practice';
+  if (cur) markSaved(cur);
+}
+async function loadWords() {
+  try { setWords(await api('GET', '/api/words')); } catch { /* the practice page says why */ }
+}
+
+// Words practised before come first, the ones waiting longest first; then new ones.
+const dueWords = () => {
+  const now = Date.now();
+  return words.filter((w) => w.dueAt <= now)
+    .sort((a, b) => (b.reviews > 0) - (a.reviews > 0) || a.dueAt - b.dueAt)
+    .slice(0, SESSION);
+};
+
+// The word or phrase a word belongs to: hovering "off" in "put it off" gives "put off".
+const unitOf = (c, id) => (c.glosses[id]?.ids || [id]).map((i) => c.doc.words[i]).join(' ');
+const savedWord = (c, id) => savedKeys.get(`${c.lang}|${wordKey(unitOf(c, id))}`);
+
+function markSaved(c, ids) {
+  for (const id of ids || c.els.keys()) {
+    const parts = c.els.get(id);
+    if (!parts) continue;
+    const saved = savedKeys.size > 0 && Boolean(savedWord(c, id));
+    for (const el of parts) el.classList.toggle('saved', saved);
+  }
+}
+
+// The S key only adds, so a slip of the finger never throws away a word's progress.
+async function toggleSaved(id, viaKey = false) {
+  const c = cur;
+  const existing = savedWord(c, id);
+  if (existing && viaKey) return;
+  try {
+    if (existing) {
+      await api('DELETE', `/api/words/${existing.id}`).catch((e) => { if (e.status !== 404) throw e; });
+    } else {
+      const sentence = c.doc.sentences[Number(c.els.get(id)?.[0]?.dataset.s)];
+      await api('POST', '/api/words', {
+        word: unitOf(c, id), lang: c.lang, meaning: c.glosses[id]?.t || '', context: sentence?.text.trim() || '', textId: c.id,
+      });
+    }
+    setWords(await api('GET', '/api/words'));
+  } catch (e) {
+    showError(`Could not save the word: ${e.message}`);
+    $('retry').hidden = true;
+    return;
+  }
+  if (c === cur) refreshTip();
+}
+
+// "today", "tomorrow", "in 3 days"
+function when(t) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.floor((t - today) / DAY);
+  return t <= Date.now() ? 'now' : days <= 0 ? 'later today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+}
+
+/* ---------- Practice page ---------- */
+
+let drill = null; // { queue, i, right, item, example }
+
+function openPractice() {
+  stopSpeaking();
+  showView('practice');
+  if (drill && drill.i >= drill.queue.length) drill = null; // finished: start a new round
+  showTab('today');
+}
+
+function showTab(name) {
+  $('tabToday').setAttribute('aria-pressed', String(name === 'today'));
+  $('tabWords').setAttribute('aria-pressed', String(name === 'words'));
+  $('today').hidden = name !== 'today';
+  $('wordsTab').hidden = name !== 'words';
+  if (name === 'today') startDrill();
+  else renderWords();
+}
+
+async function startDrill() {
+  if (drill) return; // a round in progress stays where it was
+  $('card').hidden = true;
+  $('drillDone').hidden = true;
+  $('drillProgress').textContent = 'Loading…';
+  try { setWords(await api('GET', '/api/words')); } catch (e) { $('drillProgress').textContent = e.message; return; }
+  drill = { queue: dueWords(), i: 0, right: 0 };
+  nextCard();
+}
+
+// The context sentence with the word marked, when it can be found as written.
+function marked(text, word) {
+  const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  const m = new RegExp(`\\b${esc}\\b`, 'i').exec(text);
+  if (!m) return [text];
+  const mark = document.createElement('mark');
+  mark.textContent = m[0];
+  return [text.slice(0, m.index), mark, text.slice(m.index + m[0].length)];
+}
+
+function nextCard() {
+  const d = drill;
+  if (d.i >= d.queue.length) return showDone();
+  const w = d.item = d.queue[d.i];
+  $('drillProgress').textContent = `Word ${d.i + 1} of ${d.queue.length}`;
+  $('card').hidden = false;
+  $('drillDone').hidden = true;
+  $('pWord').textContent = w.word;
+  const ipa = !w.word.includes(' ') && IPA.get(ipaKey(w.word));
+  $('pIpa').textContent = ipa ? `/${ipa}/` : '';
+  $('pSay').hidden = !voice;
+  $('pHint').hidden = !w.context;
+  $('pContext').hidden = true;
+  $('pContext').replaceChildren(...marked(w.context, w.word));
+  for (const id of ['pMeaning', 'pSentence']) { $(id).value = ''; $(id).disabled = false; }
+  $('pAsk').hidden = false;
+  $('pWait').hidden = true;
+  $('pCheck').disabled = $('pDontKnow').disabled = false;
+  $('pResult').hidden = true;
+  $('pError').hidden = true;
+  $('pMeaning').focus();
+  sayAloud(w.word);
+}
+
+function practiceError(message) {
+  $('pError').textContent = message;
+  $('pError').hidden = !message;
+}
+
+async function check(dontKnow) {
+  const d = drill, w = d.item;
+  const answer = dontKnow ? '' : $('pMeaning').value.trim();
+  const sentence = dontKnow ? '' : $('pSentence').value.trim();
+  if (!dontKnow && (!answer || !sentence)) {
+    return practiceError('Write what it means and a sentence with it, or press "I don\'t know".');
+  }
+  practiceError('');
+  $('pCheck').disabled = $('pDontKnow').disabled = true;
+  $('pMeaning').disabled = $('pSentence').disabled = true;
+  $('pWait').hidden = false;
+  const out = {};
+  try {
+    await ask('/api/check', { lang: w.lang, word: w.word, context: w.context, meaning: w.meaning, answer, sentence }, undefined, (line) => {
+      const [kind, ...rest] = line.split('|');
+      const k = kind.trim().toUpperCase();
+      if (k === 'MEANING' || k === 'SENTENCE') out[k] = { ok: /^\s*yes\b/i.test(rest[0] || ''), note: rest.slice(1).join('|').trim() };
+      else if (k === 'EXAMPLE') out.example = rest.join('|').trim();
+    });
+    if (!out.MEANING || !out.SENTENCE || !out.example) throw new Error('The AI answer was incomplete. Please check again.');
+  } catch (e) {
+    $('pWait').hidden = true;
+    $('pCheck').disabled = $('pDontKnow').disabled = false;
+    $('pMeaning').disabled = $('pSentence').disabled = false;
+    return practiceError(e.message === 'Failed to fetch' ? 'The local server is not running.' : e.message);
+  }
+  if (d !== drill) return;
+  const meaningOk = !dontKnow && out.MEANING.ok, sentenceOk = !dontKnow && out.SENTENCE.ok;
+  if (meaningOk && sentenceOk) d.right++;
+  let after = null;
+  try {
+    after = await api('POST', `/api/words/${w.id}/review`, { meaningOk, sentenceOk });
+    setWords(words.map((x) => (x.id === after.id ? after : x)));
+  } catch (e) { if (e.status !== 404) practiceError(`Your answer was not saved: ${e.message}`); }
+  showResult(out, meaningOk, sentenceOk, after);
+}
+
+function verdict(el, ok, label, note) {
+  el.className = `verdict ${ok ? 'ok' : 'bad'}`;
+  const b = document.createElement('b');
+  b.textContent = `${ok ? '✓' : '✗'} ${label}`;
+  const text = document.createElement('span');
+  text.className = 'note';
+  text.dir = 'auto'; // feedback is in the learner's language, often right to left
+  text.textContent = note;
+  el.replaceChildren(b, text);
+}
+
+function showResult(out, meaningOk, sentenceOk, after) {
+  $('pAsk').hidden = true;
+  verdict($('rMeaning'), meaningOk, 'Meaning', out.MEANING.note);
+  verdict($('rSentence'), sentenceOk, 'Sentence', out.SENTENCE.note);
+  drill.example = out.example;
+  // A sentence that did not work is replaced by a good one, written out once by hand.
+  $('rFix').hidden = sentenceOk;
+  $('rExample').textContent = out.example;
+  $('pCopy').value = '';
+  $('pCopy').classList.remove('right');
+  $('rBonus').hidden = !sentenceOk;
+  $('rBonusText').textContent = out.example;
+  $('pNext').disabled = !sentenceOk;
+  $('rStatus').textContent = !after ? ''
+    : after.status === 'learned' ? `Learned. Next check ${when(after.dueAt)}.`
+    : `${STATUS[after.status]}. Next time: ${when(after.dueAt)}.`;
+  $('pResult').hidden = false;
+  (sentenceOk ? $('pNext') : $('pCopy')).focus();
+}
+
+const sameSentence = (a, b) => {
+  const norm = (s) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[^\p{L}\p{N}']+/gu, ' ').trim();
+  return norm(a) === norm(b);
+};
+
+function showDone() {
+  const d = drill, now = Date.now();
+  $('card').hidden = true;
+  $('drillDone').hidden = false;
+  $('drillProgress').textContent = '';
+  $('doneText').textContent = !words.length
+    ? 'No saved words yet. While reading, click a word and press "☆ Practice this", or press S with the mouse over it.'
+    : !d.queue.length ? 'Nothing to practise right now.'
+    : `Done for today: ${d.right} of ${d.queue.length} right.`;
+  const more = dueWords().length;
+  const soonest = Math.min(...words.filter((w) => w.dueAt > now).map((w) => w.dueAt));
+  $('nextText').textContent = more ? `${more} more ${more === 1 ? 'word is' : 'words are'} waiting. Open Practice again for another round.`
+    : Number.isFinite(soonest) ? `Next practice: ${when(soonest)}.` : '';
+}
+
+async function renderWords() {
+  try { setWords(await api('GET', '/api/words')); } catch (e) { $('wordsSummary').textContent = e.message; return; }
+  const n = (s) => words.filter((w) => w.status === s).length;
+  $('wordsSummary').textContent = words.length
+    ? `${words.length} saved · ${n('learned')} learned · ${n('learning') + n('new')} learning · ${n('struggling')} need work`
+    : 'No saved words yet. While reading, click a word and press "☆ Practice this".';
+  $('wordsList').replaceChildren(...words.map((w) => {
+    const li = document.createElement('li');
+    const word = document.createElement('div');
+    word.className = 'w-word';
+    word.lang = 'en';
+    word.textContent = w.word;
+    const chip = document.createElement('span');
+    chip.className = `chip ${w.status}`;
+    chip.textContent = STATUS[w.status];
+    word.append(chip);
+    const meaning = document.createElement('div');
+    meaning.className = 'w-meaning';
+    meaning.dir = 'auto';
+    meaning.textContent = w.meaning;
+    const next = document.createElement('div');
+    next.className = 'w-when';
+    next.textContent = w.dueAt <= Date.now() ? 'due now' : `next ${when(w.dueAt)}`;
+    if (w.reviews) next.title = `${w.reviews} ${w.reviews === 1 ? 'review' : 'reviews'}`;
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = 'Remove';
+    let sure = false; // its progress goes with it, so it takes two clicks
+    del.onclick = async () => {
+      if (!sure) { sure = true; del.textContent = 'Really remove?'; return; }
+      try { await api('DELETE', `/api/words/${w.id}`); } catch (e) { if (e.status !== 404) { $('wordsSummary').textContent = e.message; return; } }
+      if (drill) drill.queue = drill.queue.filter((x, i) => x.id !== w.id || i <= drill.i);
+      renderWords();
+    };
+    del.onblur = () => { sure = false; del.textContent = 'Remove'; };
+    li.append(word, next, del, meaning);
+    return li;
+  }));
+}
+
+$('practiceBtn').onclick = openPractice;
+$('readerPractice').onclick = openPractice;
+$('back').onclick = () => {
+  stopSpeaking();
+  showView(cur ? 'reader' : 'compose');
+  if (!cur) renderRecent();
+};
+$('tabToday').onclick = () => showTab('today');
+$('tabWords').onclick = () => showTab('words');
+$('pSay').onclick = () => drill?.item && sayAloud(drill.item.word, true);
+$('pHint').onclick = () => { $('pContext').hidden = false; $('pHint').hidden = true; };
+$('pCheck').onclick = () => check(false);
+$('pDontKnow').onclick = () => check(true);
+$('pMeaning').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('pSentence').focus(); } });
+$('pSentence').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); check(false); } });
+$('pCopy').addEventListener('input', () => {
+  const ok = sameSentence($('pCopy').value, drill.example);
+  $('pCopy').classList.toggle('right', ok);
+  $('pNext').disabled = !ok;
+});
+$('pCopy').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!$('pNext').disabled) $('pNext').click(); }
+});
+$('pNext').onclick = () => { drill.i++; nextCard(); };
 
 /* ---------- Compose ---------- */
 
@@ -724,6 +1852,12 @@ $('go').onclick = async () => {
   try { openDoc(load(await api('POST', '/api/texts', { text, lang }))); } catch (e) { composeError(e); } finally { onInput(); }
 };
 $('new').onclick = showCompose;
+$('addText').onclick = () => {
+  const opening = $('textImport').hidden;
+  showTextImport(opening);
+  if (opening) $('input').focus();
+};
+$('librarySearch').oninput = renderBookshelf;
 
 /* ---------- EPUB ---------- */
 // An EPUB is a zip of XHTML chapters. Read it in the browser: the central directory gives each
@@ -806,7 +1940,17 @@ $('input').addEventListener('drop', (e) => {
   e.preventDefault();
   if (isEpub(f)) openEpub(f); else composeError(new Error('Only EPUB files can be dropped here.'));
 });
-$('sound').onclick = () => {
+$('compose').addEventListener('dragover', (e) => {
+  if ([...e.dataTransfer.items].some((item) => item.kind === 'file')) e.preventDefault();
+});
+$('compose').addEventListener('drop', (e) => {
+  if (e.defaultPrevented || !e.dataTransfer.files.length) return;
+  e.preventDefault();
+  showTextImport(true);
+  const file = e.dataTransfer.files[0];
+  if (isEpub(file)) openEpub(file); else composeError(new Error('Only EPUB files can be dropped here.'));
+});
+$('sound').onclick = $('mobileSound').onclick = () => {
   soundOn = !soundOn;
   store.set('sound', soundOn);
   stopSpeaking();
@@ -819,7 +1963,96 @@ $('lang').append(...LANGS.map((l) => new Option(l, l)));
 $('lang').value = store.get('lang', 'Persian');
 $('lang').onchange = () => store.set('lang', $('lang').value);
 
+/* ---------- AI provider and model preferences ---------- */
+
+const providerCatalog = new Map();
+const modelChoices = { claude: store.get('model', ''), ...store.get('aiModels', {}) };
+const storedProvider = store.get('aiProvider', null);
+let providerRemembered = ['claude', 'codex'].includes(storedProvider);
+let provider = providerRemembered ? storedProvider : 'claude';
+let loadingProviders = null;
+let providerError = '';
+
+function selectedEngine() {
+  const model = modelChoices[provider];
+  return { provider, model: typeof model === 'string' && model ? model : undefined };
+}
+
+async function currentAiEngine() {
+  if (!providerRemembered && loadingProviders) await loadingProviders;
+  return selectedEngine();
+}
+
+function retryEngine(c, sid) {
+  const engine = selectedEngine();
+  const claudeModel = engine.model || providerCatalog.get('claude')?.default || 'auto';
+  if (engine.provider === 'claude' && claudeModel === 'auto' && !['Sonnet', 'Opus'].includes(c.by[sid])) {
+    return { provider: 'claude', model: 'claude-sonnet-5-5' };
+  }
+  return engine;
+}
+
+function rememberEngine() {
+  providerRemembered = true;
+  store.set('aiProvider', provider);
+  store.set('aiModels', modelChoices);
+}
+
+function renderModelOptions() {
+  $('provider').value = provider;
+  const entry = providerCatalog.get(provider);
+  const list = entry?.models || [];
+  const defaultName = list.find((m) => m.id === entry?.default)?.name;
+  const select = $('model');
+  const saved = selectedEngine().model || '';
+  select.replaceChildren(new Option(defaultName ? `Default (${defaultName})` : 'Default', ''));
+  select.append(...list.map(({ id, name }) => new Option(name, id)));
+  if (saved && !list.some((m) => m.id === saved)) select.append(new Option(`${saved} (saved choice)`, saved));
+  select.value = saved;
+  $('refreshModels').disabled = Boolean(loadingProviders);
+  $('aiStatus').textContent = loadingProviders ? 'Checking local CLI connections…' : providerError
+    || entry?.error || (entry?.available ? `Connected to ${entry.name}.` : 'Refresh the model list to check this provider.');
+}
+
+function loadProviders(refresh = false) {
+  if (loadingProviders) return loadingProviders;
+  providerError = '';
+  loadingProviders = api('GET', `/api/models${refresh ? '?refresh=1' : ''}`).then((data) => {
+    const entries = data.providers || [{ id: 'claude', name: 'Claude Code', available: true, models: data.models, default: data.default }];
+    for (const entry of entries) providerCatalog.set(entry.id, entry);
+    if (!providerRemembered && !providerCatalog.get(provider)?.available) {
+      provider = entries.find((entry) => entry.available)?.id || provider;
+    }
+  }).catch((e) => { providerError = e.message; }).finally(() => {
+    loadingProviders = null;
+    renderModelOptions();
+  });
+  renderModelOptions();
+  return loadingProviders;
+}
+
+function openAiSettings() {
+  hideTip();
+  if ($('readerSettings').open) $('readerSettings').close();
+  renderModelOptions();
+  $('aiSettings').showModal();
+  $('provider').focus();
+}
+
+$('libraryModel').onclick = $('readerModel').onclick = openAiSettings;
+$('provider').onchange = () => {
+  provider = $('provider').value;
+  rememberEngine();
+  renderModelOptions();
+};
+$('model').onchange = () => {
+  modelChoices[provider] = $('model').value;
+  rememberEngine();
+};
+$('refreshModels').onclick = () => loadProviders(true);
+
 async function init() {
+  loadProviders();
   // Move over what earlier versions kept in this browser; it is dropped only once the database has it.
   const recent = store.get('recent', null), ipa = store.get('ipa', null);
   try {
@@ -831,6 +2064,7 @@ async function init() {
     for (const [word, value] of Object.entries(await api('GET', '/api/ipa'))) IPA.set(word, value);
   } catch (e) { composeError(e); }
   renderRecent();
+  loadWords();
 }
 init();
 onInput();

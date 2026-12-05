@@ -1,9 +1,9 @@
-// Runs on your computer, next to your Claude Code, and does translation jobs for the container.
-// The container never sees your Claude login. Jobs are limited to the two in claude.js, so
+// Runs on your computer alongside the CLI providers and handles AI jobs for the container.
+// The container never sees your CLI credentials. Jobs are limited to the ones in claude.js, so
 // nobody can use this to run arbitrary prompts, and callers need the token start.js hands out.
 import http from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { jobs } from './claude.js';
+import { jobs, modelOptions } from './claude.js';
 import { readJson, MAX_JOB } from './request.js';
 
 const sha = (s) => createHash('sha256').update(s).digest();
@@ -18,6 +18,14 @@ export function startBridge({ host, port, token }) {
       res.end(JSON.stringify({ error }));
     };
     if (req.headers.origin || !timingSafeEqual(sha(req.headers.authorization || ''), expected)) return fail(403, 'Forbidden');
+    if (req.method === 'GET' && (req.url === '/models' || req.url === '/models?refresh=1')) {
+      try {
+        const data = await modelOptions(req.url.endsWith('refresh=1'));
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify(data));
+      } catch (e) { fail(500, e.message); }
+      return;
+    }
     const name = req.method === 'POST' ? req.url.slice(1) : '';
     if (!Object.hasOwn(jobs, name)) return fail(404, 'Not found');
 
